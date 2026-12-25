@@ -27,13 +27,12 @@ const h = (tag, props = {}, ...kids) => {
 };
 
 // ---------- config from env ----------
-const INVITE_CODE = import.meta.env.VITE_INVITE_CODE || '';
 const MAX_FILE_MB = 30;
 
 // ---------- Supabase client ----------
 const { createClient } = supabase;
-const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
-const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
+const supabaseUrl = '__SUPABASE_URL__';
+const supabaseAnonKey = '__SUPABASE_ANON_KEY__';
 let sb = null;
 if (supabaseUrl && supabaseAnonKey) {
   sb = createClient(supabaseUrl, supabaseAnonKey, {
@@ -151,12 +150,14 @@ let authInitiated = false;
 
 const signUp = async (email, password, inviteCode, name, role, title) => {
   if (!sb) throw new Error('Supabase not configured');
-  if (INVITE_CODE && inviteCode !== INVITE_CODE) throw new Error('Wrong invite code. Ask your team lead.');
-  const { data, error } = await sb.auth.signUp({
-    email, password,
-    options: { data: { name, role, title } }
+  // Invite code is checked server-side in /api/signup — never in the browser
+  const res = await fetch('/api/signup', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email, password, inviteCode: inviteCode || '', name, role, title })
   });
-  if (error) throw error;
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || 'Signup failed');
   return data;
 };
 

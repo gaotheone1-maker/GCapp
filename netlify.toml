@@ -1,7 +1,7 @@
 [build]
   base = "/"
-  publish = "."
-  command = "echo 'No build step needed — static HTML/CSS/JS'"
+  publish = "public"
+  command = "./build.sh"
 
 [functions]
   directory = "netlify/functions"
@@ -9,6 +9,11 @@
 [[redirects]]
   from = "/api/ai"
   to = "/.netlify/functions/ai"
+  status = 200
+
+[[redirects]]
+  from = "/api/signup"
+  to = "/.netlify/functions/signup"
   status = 200
 
 [[redirects]]
