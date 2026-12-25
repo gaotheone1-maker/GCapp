@@ -42,7 +42,7 @@ if (supabaseUrl && supabaseAnonKey) {
 
 // ---------- state ----------
 const S = {
-  uid: null, me: null, user: null,
+  uid: null, me: null, user: null, accessToken: null,
   jobs: [], job: null, view: 'home', chan: 'all',
   jobMsgs: [], chanMsgs: [], ndt: [], rep: null, members: [],
   subsJob: [], subChan: null,
@@ -181,6 +181,7 @@ if (sb) {
     if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED') {
       S.user = session.user;
       S.uid = session.user.id;
+      S.accessToken = session.access_token;
       await loadProfile();
     } else if (event === 'SIGNED_OUT') {
       S.uid = null; S.me = null; S.user = null;
@@ -227,7 +228,9 @@ const showAuth = (kind, msg) => {
     );
     const seg = h('div', { class: 'seg' });
     card.append(seg);
-    Object.keys(ROLES).forEach(r => {
+    // Sign-up may only create Inspector, NDT, or Office — never Admin.
+    const signupRoles = Object.entries(ROLES).filter(([k]) => k !== 'adm');
+    signupRoles.forEach(([r, label]) => {
       seg.append(h('button', {
         type: 'button', 'data-r': r, text: ROLES[r],
         'aria-pressed': role === r ? 'true' : 'false',
@@ -1144,7 +1147,10 @@ const buildPrompt = () => {
 const aiFetch = async (prompt, signal, onText) => {
   const res = await fetch('/api/ai', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 
+      'Content-Type': 'application/json',
+      'Authorization': `Bearer ${S.accessToken || ''}`
+    },
     body: JSON.stringify({
       model: 'hermes',
       messages: [{ role: 'user', content: prompt }],

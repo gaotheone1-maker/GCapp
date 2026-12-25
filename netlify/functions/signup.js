@@ -44,7 +44,7 @@ export default async (req, context) => {
     });
   }
 
-  const { email, password, invite: clientInviteCode, name, role, title } = body;
+  const { email, password, inviteCode: clientInviteCode, name, role, title } = body;
 
   if (!email || !password || !name) {
     return new Response(JSON.stringify({ error: 'Email, password and name are required' }), {

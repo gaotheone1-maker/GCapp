@@ -75,7 +75,7 @@ create table if not exists ndt_records (
 );
 
 -- 6. reports (per job)
--- Added template_name, template_text, notes, status per app.js queries.
+-- status defaults to 'draft'; only Inspector/Admin can approve.
 create table if not exists reports (
   job_id uuid primary key references jobs(id) on delete cascade,
   template_name text,
@@ -84,7 +84,7 @@ create table if not exists reports (
   draft_by text,
   draft_ts timestamptz,
   notes text,
-  status text,
+  status text default 'draft' check (status in ('draft','approved')),
   approved_by text,
   approved_ts timestamptz,
   updated_at timestamptz default now()
@@ -98,7 +98,15 @@ create table if not exists signup_attempts (
   created_at timestamptz default now()
 );
 
--- 8. Row Level Security on every table
+-- 8. ai_requests (rate limiting for /api/ai)
+create table if not exists ai_requests (
+  id uuid primary key default gen_random_uuid(),
+  ip text not null,
+  user_id uuid,
+  created_at timestamptz default now()
+);
+
+-- 9. Row Level Security on every table
 alter table members enable row level security;
 alter table jobs enable row level security;
 alter table job_messages enable row level security;
@@ -106,6 +114,7 @@ alter table channel_messages enable row level security;
 alter table ndt_records enable row level security;
 alter table reports enable row level security;
 alter table signup_attempts enable row level security;
+alter table ai_requests enable row level security;
 
 -- members: everyone can read; you can update your own name/title (not role);
 -- only Admin can update roles or delete people.
@@ -149,23 +158,31 @@ create policy "ndt_records: insert" on ndt_records for insert to authenticated w
 );
 create policy "ndt_records: delete own" on ndt_records for delete to authenticated using (auth.uid() = uid);
 
--- reports: everyone can read and insert; update allowed unless already approved (Admin can always update).
+-- reports: everyone can read; insert as draft unless Inspector/Admin;
+-- only Inspector/Admin can approve; once approved, only Admin can change.
 create policy "reports: read" on reports for select to authenticated using (true);
-create policy "reports: insert" on reports for insert to authenticated with check (true);
+create policy "reports: insert" on reports for insert to authenticated with check (
+  status = 'draft' or exists (select 1 from members where id = auth.uid() and role in ('Inspector','Admin'))
+);
 create policy "reports: update" on reports for update to authenticated using (
   status != 'approved' or exists (select 1 from members where id = auth.uid() and role = 'Admin')
+) with check (
+  NEW.status != 'approved' or exists (select 1 from members where id = auth.uid() and role in ('Inspector','Admin'))
 );
 
 -- signup_attempts: insert only (used by server-side rate limiting; service role bypasses RLS).
 create policy "signup_attempts: insert" on signup_attempts for insert to authenticated with check (true);
 
--- 9. Realtime (live chat / NDT / report updates)
+-- ai_requests: insert only (used by server-side rate limiting; service role bypasses RLS).
+create policy "ai_requests: insert" on ai_requests for insert to authenticated with check (true);
+
+-- 10. Realtime (live chat / NDT / report updates)
 alter publication supabase_realtime add table job_messages;
 alter publication supabase_realtime add table channel_messages;
 alter publication supabase_realtime add table ndt_records;
 alter publication supabase_realtime add table reports;
 
--- 10. Storage: private bucket 'uploads' (max 30 MB per file)
+-- 11. Storage: private bucket 'uploads' (max 30 MB per file)
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 values ('uploads', 'uploads', false, 31457280, array['image/jpeg','image/png','image/webp','video/mp4','video/webm','video/quicktime'])
 on conflict (id) do nothing;
@@ -173,18 +190,22 @@ create policy "uploads: read" on storage.objects for select to authenticated usi
 create policy "uploads: insert" on storage.objects for insert to authenticated with check (bucket_id = 'uploads');
 create policy "uploads: delete own" on storage.objects for delete to authenticated using (bucket_id = 'uploads' and auth.uid() = owner);
 
--- 11. Trigger: only Admin can change the role column on members
+-- 12. Trigger: only Admin can change the role column on members.
+-- security invoker: auth.uid() is the real caller.
+-- service role (auth.uid() is null) bypasses; normal users must be Admin.
 create or replace function prevent_non_admin_role_change()
 returns trigger as $$
 begin
-  if NEW.role is distinct from OLD.role then
+  if auth.uid() is not null then
     if not exists (select 1 from members where id = auth.uid() and role = 'Admin') then
-      raise exception 'Only Admin can change roles';
+      if NEW.role is distinct from OLD.role then
+        raise exception 'Only Admin can change roles';
+      end if;
     end if;
   end if;
   return NEW;
 end;
-$$ language plpgsql security definer;
+$$ language plpgsql security invoker;
 
 create trigger members_role_change_trigger
 before update of role on members

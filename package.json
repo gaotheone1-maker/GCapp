@@ -8,5 +8,8 @@
     "start": "echo 'Serve index.html with Netlify, Cloudflare Pages, or any static host'"
   },
   "keywords": ["pwa", "inspection", "supabase", "ndt", "boiler"],
-  "license": "MIT"
+  "license": "MIT",
+  "dependencies": {
+    "@supabase/supabase-js": "^2.39.7"
+  }
 }
