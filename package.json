@@ -1,0 +1,12 @@
+{
+  "name": "qc-integration-app",
+  "version": "1.0.0",
+  "description": "QC Integration App — boiler and pressure plant inspection team app (PWA, Supabase, standalone)",
+  "private": true,
+  "scripts": {
+    "dev": "echo 'Open index.html in your browser or serve with any static server'",
+    "start": "echo 'Serve index.html with Netlify, Cloudflare Pages, or any static host'"
+  },
+  "keywords": ["pwa", "inspection", "supabase", "ndt", "boiler"],
+  "license": "MIT"
+}
