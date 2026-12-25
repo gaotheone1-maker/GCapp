@@ -1,6 +1,7 @@
 // Netlify Function: server-side signup with invite code check.
 // Browser never sees INVITE_CODE or SUPABASE_SERVICE_ROLE_KEY.
 // Reads INVITE_CODE, SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY from Netlify env vars.
+// Rate limits: block after 5 wrong invite codes from one IP in 15 minutes.
 
 export default async (req, context) => {
   // Handle CORS preflight
@@ -18,7 +19,7 @@ export default async (req, context) => {
   if (req.method !== 'POST') {
     return new Response(JSON.stringify({ error: 'Method not allowed' }), {
       status: 405,
-      headers: { 'Content-Type': 'application/json' }
+      headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' }
     });
   }
 
@@ -52,9 +53,72 @@ export default async (req, context) => {
     });
   }
 
+  // Client IP for rate limiting
+  const clientIp = req.headers.get('x-forwarded-for') || 'unknown';
+
+  const { createClient } = await import('@supabase/supabase-js');
+  const admin = createClient(supabaseUrl, serviceRoleKey, {
+    auth: { autoRefreshToken: false, persistSession: false }
+  });
+
+  // ---------- Rate limiting ----------
+  const fifteenMinAgo = new Date(Date.now() - 15 * 60 * 1000).toISOString();
+  const { data: attempts } = await admin.from('signup_attempts')
+    .select('*')
+    .eq('ip', clientIp)
+    .eq('success', false)
+    .gte('created_at', fifteenMinAgo);
+
+  const failures = attempts ? attempts.length : 0;
+  if (failures >= 5) {
+    await admin.from('signup_attempts').insert({
+      ip: clientIp,
+      success: false,
+      created_at: new Date().toISOString()
+    });
+    return new Response(JSON.stringify({ error: 'Too many failed attempts. Try again in 15 minutes.' }), {
+      status: 429,
+      headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' }
+    });
+  }
+
+  // ---------- Invite code validation ----------
+  // Invite code must be at least 12 characters
+  if (!clientInviteCode || clientInviteCode.length < 12) {
+    await admin.from('signup_attempts').insert({
+      ip: clientIp,
+      success: false,
+      created_at: new Date().toISOString()
+    });
+    return new Response(JSON.stringify({ error: 'Invite code is too short. Ask your team lead.' }), {
+      status: 403,
+      headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' }
+    });
+  }
+
   // Invite code check — server side, never sent to browser
-  if (inviteCode && clientInviteCode !== inviteCode) {
+  if (clientInviteCode !== inviteCode) {
+    await admin.from('signup_attempts').insert({
+      ip: clientIp,
+      success: false,
+      created_at: new Date().toISOString()
+    });
     return new Response(JSON.stringify({ error: 'Wrong invite code. Ask your team lead.' }), {
+      status: 403,
+      headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' }
+    });
+  }
+
+  // ---------- Role validation ----------
+  // Sign-up may only create Inspector, NDT, or Office — never Admin.
+  const allowedRoles = ['Inspector', 'NDT', 'Office'];
+  if (!role || !allowedRoles.includes(role)) {
+    await admin.from('signup_attempts').insert({
+      ip: clientIp,
+      success: false,
+      created_at: new Date().toISOString()
+    });
+    return new Response(JSON.stringify({ error: 'Invalid role. Choose Inspector, NDT, or Office.' }), {
       status: 403,
       headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' }
     });
@@ -62,12 +126,6 @@ export default async (req, context) => {
 
   try {
     // Use Supabase admin API (service role) to create the user
-    const { createClient } = require('@supabase/supabase-js');
-    const admin = createClient(supabaseUrl, serviceRoleKey, {
-      auth: { autoRefreshToken: false, persistSession: false }
-    });
-
-    // Create user with email confirmation skipped (fake emails are used)
     const { data, error } = await admin.auth.admin.createUser({
       email,
       password,
@@ -76,6 +134,22 @@ export default async (req, context) => {
     });
 
     if (error) throw error;
+
+    // Create the members row (the profile). The service role key bypasses RLS.
+    await admin.from('members').insert({
+      id: data.user.id,
+      name: name.slice(0, 40),
+      role: role,
+      title: (title || '').slice(0, 40),
+      created_at: new Date().toISOString()
+    });
+
+    // Record successful signup attempt
+    await admin.from('signup_attempts').insert({
+      ip: clientIp,
+      success: true,
+      created_at: new Date().toISOString()
+    });
 
     return new Response(JSON.stringify({
       user: {
@@ -90,6 +164,12 @@ export default async (req, context) => {
       headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' }
     });
   } catch (err) {
+    // Record failed signup attempt
+    await admin.from('signup_attempts').insert({
+      ip: clientIp,
+      success: false,
+      created_at: new Date().toISOString()
+    });
     return new Response(JSON.stringify({ error: err.message || 'Signup failed' }), {
       status: 500,
       headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' }

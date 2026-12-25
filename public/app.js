@@ -51,7 +51,7 @@ const S = {
   firstSnap: true, dialV: 0, siteKey: null, usage: null
 };
 
-const ROLES = { insp: 'Inspector', ndt: 'NDT', off: 'Office' };
+const ROLES = { insp: 'Inspector', ndt: 'NDT', off: 'Office', adm: 'Admin' };
 const RCOL = { insp: 'var(--insp)', ndt: 'var(--ndt)', off: 'var(--off)' };
 const CH = { job: 'This job', all: 'Everyone', ndt: 'NDT team', off: 'Office' };
 
@@ -1483,10 +1483,10 @@ $('meBtn').addEventListener('click', () => {
   $('pfSave').onclick = async () => {
     const name = $('pfName').value.trim();
     if (!name) { $('pfName').focus(); return; }
-    const p = { name: name.slice(0, 40), role: r, title: $('pfTitle').value.trim().slice(0, 40) };
+    const p = { name: name.slice(0, 40), title: $('pfTitle').value.trim().slice(0, 40) };
     try {
       await sb.from('members').upsert({ id: S.uid, ...p }).eq('id', S.uid);
-      S.me = { uid: S.uid, name: p.name, role: p.role, title: p.title };
+      S.me = { uid: S.uid, name: p.name, role: S.me.role, title: p.title };
       renderMe();
       closeSheet('meSheet');
       toast('Profile saved.');
