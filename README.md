@@ -4,7 +4,7 @@ Boiler and pressure plant inspection team app — jobs, live group chat with pho
 
 ## What this is
 
-A standalone installable web app (PWA) built from the original "QC Integration App" single-file Claude app. It runs in any browser and installs on phones like a native app.
+A standalone installable web app (PWA) built from the original "QC Integration App" single-file From GCS. It runs in any browser and installs on phones like a native app.
 
 ## Tech stack (all free)
 
