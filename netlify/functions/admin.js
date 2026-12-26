@@ -46,14 +46,12 @@ export default async (req, context) => {
   const callerToken = authHeader.replace('Bearer ', '');
 
   const { createClient } = await import('@supabase/supabase-js');
-
-  // Client that uses the caller's JWT but with service role key (bypasses RLS for checks)
-  const callerClient = createClient(supabaseUrl, serviceRoleKey, {
-    headers: { Authorization: `Bearer ${callerToken}` },
+  const adminClient = createClient(supabaseUrl, serviceRoleKey, {
     auth: { autoRefreshToken: false, persistSession: false }
   });
 
-  const { data: callerUser, error: callerErr } = await callerClient.auth.getUser();
+  const { data, error: callerErr } = await adminClient.auth.getUser(callerToken);
+  const callerUser = data?.user;
   if (callerErr || !callerUser) {
     return new Response(JSON.stringify({ error: 'Invalid session' }), {
       status: 401,
@@ -62,7 +60,7 @@ export default async (req, context) => {
   }
 
   // Check caller's role — must be Admin
-  const { data: callerMember } = await callerClient
+  const { data: callerMember } = await adminClient
     .from('members')
     .select('role')
     .eq('id', callerUser.id)
@@ -101,10 +99,6 @@ export default async (req, context) => {
       headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' }
     });
   }
-
-  const adminClient = createClient(supabaseUrl, serviceRoleKey, {
-    auth: { autoRefreshToken: false, persistSession: false }
-  });
 
   try {
     if (action === 'changeRole') {

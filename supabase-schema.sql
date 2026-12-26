@@ -205,14 +205,10 @@ create policy "reports: update" on reports for update to authenticated using (
   and (status != 'approved' or exists (select 1 from members where id = auth.uid() and role = 'Admin'))
 ) with check (
   exists (select 1 from members where id = auth.uid())
-  and (NEW.status != 'approved' or exists (select 1 from members where id = auth.uid() and role in ('Inspector','Admin')))
+  and (status != 'approved' or exists (select 1 from members where id = auth.uid() and role in ('Inspector','Admin')))
 );
 
--- signup_attempts: insert only (used by server-side rate limiting; service role bypasses RLS).
-create policy "signup_attempts: insert" on signup_attempts for insert to authenticated with check (true);
-
--- ai_requests: insert only (used by server-side rate limiting; service role bypasses RLS).
-create policy "ai_requests: insert" on ai_requests for insert to authenticated with check (true);
+-- signup_attempts and ai_requests: no policies on purpose, only the service role can use these tables.
 
 -- 10. Realtime (live chat / NDT / report updates)
 alter publication supabase_realtime add table job_messages;
@@ -254,6 +250,8 @@ begin
   return NEW;
 end;
 $$ language plpgsql security invoker;
+
+drop trigger if exists members_role_change_trigger on members;
 
 create trigger members_role_change_trigger
 before update of role on members

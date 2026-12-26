@@ -54,7 +54,7 @@ export default async (req, context) => {
   }
 
   // Client IP for rate limiting
-  const clientIp = req.headers.get('x-forwarded-for') || 'unknown';
+  const clientIp = context.ip || 'unknown';
 
   const { createClient } = await import('@supabase/supabase-js');
   const admin = createClient(supabaseUrl, serviceRoleKey, {
@@ -124,6 +124,44 @@ export default async (req, context) => {
     });
   }
 
+  // ---------- Email / password validation ----------
+  // Email is built from username + @example.com on the client; validate server-side.
+  const emailSuffix = '@example.com';
+  if (!email || !email.endsWith(emailSuffix)) {
+    await admin.from('signup_attempts').insert({
+      ip: clientIp,
+      success: false,
+      created_at: new Date().toISOString()
+    });
+    return new Response(JSON.stringify({ error: 'Invalid email address.' }), {
+      status: 400,
+      headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' }
+    });
+  }
+  const username = email.slice(0, -emailSuffix.length);
+  if (username.length < 3 || username.length > 20 || !/^[a-z0-9]+$/.test(username)) {
+    await admin.from('signup_attempts').insert({
+      ip: clientIp,
+      success: false,
+      created_at: new Date().toISOString()
+    });
+    return new Response(JSON.stringify({ error: 'Username must be 3 to 20 lowercase letters or digits.' }), {
+      status: 400,
+      headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' }
+    });
+  }
+  if (!password || password.length < 8) {
+    await admin.from('signup_attempts').insert({
+      ip: clientIp,
+      success: false,
+      created_at: new Date().toISOString()
+    });
+    return new Response(JSON.stringify({ error: 'Password must be at least 8 characters.' }), {
+      status: 400,
+      headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' }
+    });
+  }
+
   try {
     // Use Supabase admin API (service role) to create the user
     const { data, error } = await admin.auth.admin.createUser({
@@ -136,13 +174,18 @@ export default async (req, context) => {
     if (error) throw error;
 
     // Create the members row (the profile). The service role key bypasses RLS.
-    await admin.from('members').insert({
+    const { error: memberErr } = await admin.from('members').insert({
       id: data.user.id,
       name: name.slice(0, 40),
       role: role,
       title: (title || '').slice(0, 40),
       created_at: new Date().toISOString()
     });
+    if (memberErr) {
+      // Roll back the auth user if the profile row could not be created.
+      await admin.auth.admin.deleteUser(data.user.id);
+      throw memberErr;
+    }
 
     // Record successful signup attempt
     await admin.from('signup_attempts').insert({

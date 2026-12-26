@@ -51,15 +51,15 @@ export default async (req, context) => {
   }
 
   const callerToken = authHeader.replace('Bearer ', '');
-  const clientIp = req.headers.get('x-forwarded-for') || 'unknown';
+  const clientIp = context.ip || 'unknown';
 
   const { createClient } = await import('@supabase/supabase-js');
   const authClient = createClient(supabaseUrl, serviceRoleKey, {
-    headers: { Authorization: `Bearer ${callerToken}` },
     auth: { autoRefreshToken: false, persistSession: false }
   });
 
-  const { data: callerUser, error: callerErr } = await authClient.auth.getUser({ token: callerToken });
+  const { data, error: callerErr } = await authClient.auth.getUser(callerToken);
+  const callerUser = data?.user;
   if (callerErr || !callerUser) {
     return new Response(JSON.stringify({ error: 'Invalid session' }), {
       status: 401,

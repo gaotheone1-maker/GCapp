@@ -1510,7 +1510,8 @@ $('meBtn').addEventListener('click', () => {
     if (!name) { $('pfName').focus(); return; }
     const p = { name: name.slice(0, 40), title: $('pfTitle').value.trim().slice(0, 40) };
     try {
-      await sb.from('members').upsert({ id: S.uid, ...p }).eq('id', S.uid);
+      const { error } = await sb.from('members').update({ name: p.name, title: p.title }).eq('id', S.uid);
+      if (error) throw error;
       S.me = { uid: S.uid, name: p.name, role: S.me.role, title: p.title };
       renderMe();
       closeSheet('meSheet');

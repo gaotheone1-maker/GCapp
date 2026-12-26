@@ -11,13 +11,12 @@ Do not put real passwords or keys in this file.
 4. In the left sidebar, go to **SQL Editor**.
 5. Copy the entire contents of `supabase-schema.sql` and paste it into the SQL Editor.
 6. Click **Run**. This creates all tables, security policies, the `uploads` storage bucket, and realtime publication.
-7. If you already ran the schema before and need to add the security fixes, copy `supabase-migration-2.sql` into the SQL Editor and click **Run** after step 6. Always run `supabase-schema.sql` first, then `supabase-migration-2.sql`.
-8. Go to **Authentication → Settings → Email**.
-9. Turn **OFF** "Enable email confirmations" so users can sign in without waiting for an email.
-10. Go to **Authentication → Settings → General** (or the sign-up settings panel).
-11. Turn **OFF** "Allow new users to sign up". This blocks anyone from creating an account directly through Supabase. All accounts must be created through the app's sign-up screen, which checks the invite code. Do this **before** sharing the site with your team.
-12. Go to **Settings → API**.
-13. Copy the **Project URL** and the **anon public** key. You will need these for Netlify.
+7. Go to **Authentication → Settings → Email**.
+8. Turn **OFF** "Enable email confirmations" so users can sign in without waiting for an email.
+9. Go to **Authentication → Settings → General** (or the sign-up settings panel).
+10. Turn **OFF** "Allow new users to sign up". This blocks anyone from creating an account directly through Supabase. All accounts must be created through the app's sign-up screen, which checks the invite code. Do this **before** sharing the site with your team.
+11. Go to **Settings → API**.
+12. Copy the **Project URL** and the **anon public** key. You will need these for Netlify.
 
 ## Part B: Netlify (free tier)
 
