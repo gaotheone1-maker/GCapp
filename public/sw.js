@@ -2,7 +2,7 @@
 // Caches the app shell so it opens fast and works offline.
 // When there is no signal, the app itself shows a friendly message.
 
-const CACHE_NAME = 'qc-app-v1';
+const CACHE_NAME = 'qc-app-v2';
 const ASSETS = [
   '/',
   '/index.html',
