@@ -76,8 +76,10 @@ create table if not exists ndt_records (
 
 -- 6. reports (per job)
 -- status defaults to 'draft'; only Inspector/Admin can approve.
+-- uid records which member owns the report row.
 create table if not exists reports (
   job_id uuid primary key references jobs(id) on delete cascade,
+  uid uuid references auth.users on delete set null,
   template_name text,
   template_text text,
   draft text,
@@ -129,45 +131,81 @@ create policy "members: admin delete" on members for delete to authenticated usi
   exists (select 1 from members where id = auth.uid() and role = 'Admin')
 );
 
--- jobs: everyone can read and create; only Admin can close/reopen or delete.
-create policy "jobs: read all" on jobs for select to authenticated using (true);
-create policy "jobs: insert" on jobs for insert to authenticated with check (true);
+-- jobs: everyone who is a member can read and create; only Admin can close/reopen or delete.
+create policy "jobs: read all" on jobs for select to authenticated using (
+  exists (select 1 from members where id = auth.uid())
+);
+create policy "jobs: insert" on jobs for insert to authenticated with check (
+  exists (select 1 from members where id = auth.uid())
+);
 create policy "jobs: admin update" on jobs for update to authenticated using (
-  exists (select 1 from members where id = auth.uid() and role = 'Admin')
+  exists (select 1 from members where id = auth.uid())
+  and exists (select 1 from members where id = auth.uid() and role = 'Admin')
 ) with check (
-  exists (select 1 from members where id = auth.uid() and role = 'Admin')
+  exists (select 1 from members where id = auth.uid())
+  and exists (select 1 from members where id = auth.uid() and role = 'Admin')
 );
 create policy "jobs: admin delete" on jobs for delete to authenticated using (
-  exists (select 1 from members where id = auth.uid() and role = 'Admin')
+  exists (select 1 from members where id = auth.uid())
+  and exists (select 1 from members where id = auth.uid() and role = 'Admin')
 );
 
--- job_messages: everyone can read; insert only as yourself (auth.uid() = uid); delete your own.
-create policy "job_messages: read" on job_messages for select to authenticated using (true);
-create policy "job_messages: insert" on job_messages for insert to authenticated with check (auth.uid() = uid);
-create policy "job_messages: delete own" on job_messages for delete to authenticated using (auth.uid() = uid);
+-- job_messages: only members can read; insert only as yourself (auth.uid() = uid); delete your own.
+create policy "job_messages: read" on job_messages for select to authenticated using (
+  exists (select 1 from members where id = auth.uid())
+);
+create policy "job_messages: insert" on job_messages for insert to authenticated with check (
+  auth.uid() = uid
+  and exists (select 1 from members where id = auth.uid())
+);
+create policy "job_messages: delete own" on job_messages for delete to authenticated using (
+  auth.uid() = uid
+  and exists (select 1 from members where id = auth.uid())
+);
 
--- channel_messages: everyone can read; insert only as yourself; delete your own.
-create policy "channel_messages: read" on channel_messages for select to authenticated using (true);
-create policy "channel_messages: insert" on channel_messages for insert to authenticated with check (auth.uid() = uid);
-create policy "channel_messages: delete own" on channel_messages for delete to authenticated using (auth.uid() = uid);
+-- channel_messages: only members can read; insert only as yourself; delete your own.
+create policy "channel_messages: read" on channel_messages for select to authenticated using (
+  exists (select 1 from members where id = auth.uid())
+);
+create policy "channel_messages: insert" on channel_messages for insert to authenticated with check (
+  auth.uid() = uid
+  and exists (select 1 from members where id = auth.uid())
+);
+create policy "channel_messages: delete own" on channel_messages for delete to authenticated using (
+  auth.uid() = uid
+  and exists (select 1 from members where id = auth.uid())
+);
 
--- ndt_records: everyone can read; insert only NDT or Admin as yourself; delete your own.
-create policy "ndt_records: read" on ndt_records for select to authenticated using (true);
+-- ndt_records: only members can read; insert only NDT or Admin as yourself; delete your own.
+create policy "ndt_records: read" on ndt_records for select to authenticated using (
+  exists (select 1 from members where id = auth.uid())
+);
 create policy "ndt_records: insert" on ndt_records for insert to authenticated with check (
-  auth.uid() = uid and exists (select 1 from members where id = auth.uid() and role in ('NDT','Admin'))
+  auth.uid() = uid
+  and exists (select 1 from members where id = auth.uid())
+  and exists (select 1 from members where id = auth.uid() and role in ('NDT','Admin'))
 );
-create policy "ndt_records: delete own" on ndt_records for delete to authenticated using (auth.uid() = uid);
+create policy "ndt_records: delete own" on ndt_records for delete to authenticated using (
+  auth.uid() = uid
+  and exists (select 1 from members where id = auth.uid())
+);
 
--- reports: everyone can read; insert as draft unless Inspector/Admin;
+-- reports: only members can read; insert only as yourself (auth.uid() = uid) as draft unless Inspector/Admin;
 -- only Inspector/Admin can approve; once approved, only Admin can change.
-create policy "reports: read" on reports for select to authenticated using (true);
+create policy "reports: read" on reports for select to authenticated using (
+  exists (select 1 from members where id = auth.uid())
+);
 create policy "reports: insert" on reports for insert to authenticated with check (
-  status = 'draft' or exists (select 1 from members where id = auth.uid() and role in ('Inspector','Admin'))
+  auth.uid() = uid
+  and exists (select 1 from members where id = auth.uid())
+  and (status = 'draft' or exists (select 1 from members where id = auth.uid() and role in ('Inspector','Admin')))
 );
 create policy "reports: update" on reports for update to authenticated using (
-  status != 'approved' or exists (select 1 from members where id = auth.uid() and role = 'Admin')
+  exists (select 1 from members where id = auth.uid())
+  and (status != 'approved' or exists (select 1 from members where id = auth.uid() and role = 'Admin'))
 ) with check (
-  NEW.status != 'approved' or exists (select 1 from members where id = auth.uid() and role in ('Inspector','Admin'))
+  exists (select 1 from members where id = auth.uid())
+  and (NEW.status != 'approved' or exists (select 1 from members where id = auth.uid() and role in ('Inspector','Admin')))
 );
 
 -- signup_attempts: insert only (used by server-side rate limiting; service role bypasses RLS).
@@ -186,9 +224,19 @@ alter publication supabase_realtime add table reports;
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 values ('uploads', 'uploads', false, 31457280, array['image/jpeg','image/png','image/webp','video/mp4','video/webm','video/quicktime'])
 on conflict (id) do nothing;
-create policy "uploads: read" on storage.objects for select to authenticated using (bucket_id = 'uploads');
-create policy "uploads: insert" on storage.objects for insert to authenticated with check (bucket_id = 'uploads');
-create policy "uploads: delete own" on storage.objects for delete to authenticated using (bucket_id = 'uploads' and auth.uid() = owner);
+create policy "uploads: read" on storage.objects for select to authenticated using (
+  bucket_id = 'uploads'
+  and exists (select 1 from members where id = auth.uid())
+);
+create policy "uploads: insert" on storage.objects for insert to authenticated with check (
+  bucket_id = 'uploads'
+  and exists (select 1 from members where id = auth.uid())
+);
+create policy "uploads: delete own" on storage.objects for delete to authenticated using (
+  bucket_id = 'uploads'
+  and auth.uid() = owner
+  and exists (select 1 from members where id = auth.uid())
+);
 
 -- 12. Trigger: only Admin can change the role column on members.
 -- security invoker: auth.uid() is the real caller.

@@ -156,6 +156,26 @@ export default async (req, context) => {
       });
     }
 
+    if (action === 'resetPassword') {
+      const { newPassword } = body;
+      if (!newPassword || newPassword.length < 8) {
+        return new Response(JSON.stringify({ error: 'Password must be at least 8 characters' }), {
+          status: 400,
+          headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' }
+        });
+      }
+      // Admin sets a temporary password. The server never logs it.
+      const { error: updErr } = await adminClient.auth.admin.updateUser(targetUserId, {
+        password: newPassword
+      });
+      if (updErr) throw updErr;
+
+      return new Response(JSON.stringify({ ok: true, message: 'Password reset. Tell the member the new password.' }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' }
+      });
+    }
+
     return new Response(JSON.stringify({ error: 'Unknown action' }), {
       status: 400,
       headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' }

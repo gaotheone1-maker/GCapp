@@ -11,14 +11,17 @@ Do not put real passwords or keys in this file.
 4. In the left sidebar, go to **SQL Editor**.
 5. Copy the entire contents of `supabase-schema.sql` and paste it into the SQL Editor.
 6. Click **Run**. This creates all tables, security policies, the `uploads` storage bucket, and realtime publication.
-7. Go to **Authentication → Settings → Email**.
-8. Turn **OFF** "Enable email confirmations" (or "Confirm email") so users can sign in without waiting for an email.
-9. Go to **Settings → API**.
-10. Copy the **Project URL** and the **anon public** key. You will need these for Netlify.
+7. If you already ran the schema before and need to add the security fixes, copy `supabase-migration-2.sql` into the SQL Editor and click **Run** after step 6. Always run `supabase-schema.sql` first, then `supabase-migration-2.sql`.
+8. Go to **Authentication → Settings → Email**.
+9. Turn **OFF** "Enable email confirmations" so users can sign in without waiting for an email.
+10. Go to **Authentication → Settings → General** (or the sign-up settings panel).
+11. Turn **OFF** "Allow new users to sign up". This blocks anyone from creating an account directly through Supabase. All accounts must be created through the app's sign-up screen, which checks the invite code. Do this **before** sharing the site with your team.
+12. Go to **Settings → API**.
+13. Copy the **Project URL** and the **anon public** key. You will need these for Netlify.
 
 ## Part B: Netlify (free tier)
 
-1. Push this repo to GitHub (see Part F).
+1. Push this repo to GitHub (see Part G).
 2. Go to netlify.com and create a free account.
 3. Click "Add new site" → "Import an existing project" → connect GitHub.
 4. Select this repository (`qc-integration-app`).
@@ -46,9 +49,10 @@ Do not put real passwords or keys in this file.
 
 1. Open the Netlify URL on your phone or computer.
 2. Tap "Create profile".
-3. Enter your name, email (use a real email or a fake one like `yourname@team.co.za`), password, and the invite code you set in Netlify.
-4. Choose your role: Inspector, NDT, or Office. (Admin is not available at sign-up.)
-5. Tap "Create profile and enter".
+3. Enter a **username** (for example `gao`), your name, a password, and the invite code you set in Netlify.
+4. The app turns your username into `gao@example.com` behind the scenes — you do not type an email address.
+5. Choose your role: Inspector, NDT, or Office. (Admin is not available at sign-up.)
+6. Tap "Create profile and enter".
 
 ## Part D: Make yourself Admin
 
@@ -64,11 +68,25 @@ Supabase does not assign Admin automatically. You must run one SQL command once.
    update members set role = 'Admin' where id = 'YOUR-USER-ID';
    ```
 
+   The role trigger allows this from the SQL editor because `auth.uid()` is null there. It will **not** allow a normal app user to change roles through the app.
+
 4. Refresh the app. Your profile chip should now say Admin.
 
-Only an Admin can change other people's roles or remove team members. Admin cannot be assigned through the app or through sign-up — only through this SQL command.
+Only an Admin can change other people's roles, remove team members, or reset passwords. Admin cannot be assigned through sign-up or through the app — only through this SQL command.
 
-## Part E: Install on your phone
+## Part E: Reset a member's password (Admin only)
+
+Because usernames map to fake `@example.com` addresses, standard email password resets will not work. An Admin can reset a password directly:
+
+1. Sign in as Admin.
+2. Tap your profile (avatar) → "Your profile".
+3. Find the team member in the list.
+4. Tap "Reset password" next to their name.
+5. Enter a temporary password (8+ characters). The app does not show or log this password after sending it.
+6. Tell the member the temporary password in person or by another secure channel.
+7. The member signs in with their username and the temporary password, then changes it in their profile.
+
+## Part F: Install on your phone
 
 **Android (Chrome):**
 1. Open the Netlify URL in Chrome.
@@ -83,7 +101,7 @@ Only an Admin can change other people's roles or remove team members. Admin cann
 
 The app now opens like a native app. Cached parts work offline.
 
-## Part F: Push to GitHub
+## Part G: Push to GitHub
 
 1. Open a terminal in this folder.
 2. `git add -A`
@@ -102,3 +120,21 @@ The app now opens like a native app. Cached parts work offline.
 | HERMES_KEY | YES | Your Hermes API key |
 
 Never commit `.env` or any file containing real keys.
+
+## What you can test without the AI (computer can be off)
+
+Everything except the "Draft report with AI" button and the AI assistant orb. Those call `/api/ai`, which needs your Hermes server running. All of the following work with Supabase only:
+
+- Sign up with the invite code
+- Sign in / sign out
+- Create, open, and close jobs
+- Send and read chat messages (live, via Supabase Realtime)
+- Upload photos and video clips
+- Add, view, and delete NDT calibration records
+- Load and edit a report template (.docx or .txt)
+- Type and save report notes
+- Manually write and save a draft report (without AI)
+- Approve a report
+- Export a report to Word (.docx)
+- Install the PWA on your phone
+- Admin: reset a member's password, change roles, remove members

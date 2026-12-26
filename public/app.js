@@ -216,8 +216,8 @@ const showAuth = (kind, msg) => {
       h('p', { class: 'hint', text: 'This is how your team sees you on site.' }),
       h('label', { class: 'l', for: 'auName', text: 'Your name' }),
       h('input', { id: 'auName', type: 'text', placeholder: 'Name and surname', autocomplete: 'name' }),
-      h('label', { class: 'l', for: 'auEmail', text: 'Email' }),
-      h('input', { id: 'auEmail', type: 'email', placeholder: 'you@team.co.za', autocomplete: 'email' }),
+      h('label', { class: 'l', for: 'auUsername', text: 'Username' }),
+      h('input', { id: 'auUsername', type: 'text', placeholder: 'gao', autocomplete: 'username' }),
       h('label', { class: 'l', for: 'auPassword', text: 'Password' }),
       h('input', { id: 'auPassword', type: 'password', placeholder: 'Choose a password', autocomplete: 'new-password' }),
       h('label', { class: 'l', for: 'auInvite', text: 'Team invite code' }),
@@ -246,10 +246,11 @@ const showAuth = (kind, msg) => {
       text: 'Create profile and enter',
       onclick: async () => {
         const name = $('auName').value.trim();
-        const email = $('auEmail').value.trim();
+        const username = $('auUsername').value.trim();
+        const email = username + '@example.com';
         const password = $('auPassword').value.trim();
         const invite = $('auInvite').value.trim();
-        if (!name || !email || !password) { $('auName').focus(); return; }
+        if (!name || !username || !password) { $('auName').focus(); return; }
         btn.disabled = true; note.textContent = '';
         try {
           await signUp(email, password, invite, name, role, $('auTitle').value.trim());
@@ -271,9 +272,9 @@ const showAuth = (kind, msg) => {
   } else if (kind === 'signin') {
     card.append(
       h('h2', { text: 'Sign in' }),
-      h('p', { class: 'hint', text: 'Enter your email and password.' }),
-      h('label', { class: 'l', for: 'siEmail', text: 'Email' }),
-      h('input', { id: 'siEmail', type: 'email', placeholder: 'you@team.co.za', autocomplete: 'email' }),
+      h('p', { class: 'hint', text: 'Enter your username and password.' }),
+      h('label', { class: 'l', for: 'siUsername', text: 'Username' }),
+      h('input', { id: 'siUsername', type: 'text', placeholder: 'gao', autocomplete: 'username' }),
       h('label', { class: 'l', for: 'siPassword', text: 'Password' }),
       h('input', { id: 'siPassword', type: 'password', placeholder: 'Your password', autocomplete: 'current-password' })
     );
@@ -282,9 +283,10 @@ const showAuth = (kind, msg) => {
       class: 'btn', type: 'button', style: 'width:100%;margin-top:16px',
       text: 'Sign in',
       onclick: async () => {
-        const email = $('siEmail').value.trim();
+        const username = $('siUsername').value.trim();
+        const email = username + '@example.com';
         const password = $('siPassword').value.trim();
-        if (!email || !password) { $('siEmail').focus(); return; }
+        if (!username || !password) { $('siUsername').focus(); return; }
         btn.disabled = true; note.textContent = '';
         try {
           await signIn(email, password);
@@ -959,7 +961,7 @@ const saveRep = patch => {
   const job = S.job;
   if (!sb || !job) return Promise.reject({ code: 'unavailable' });
   repQ = repQ.catch(() => {}).then(() =>
-    sb.from('reports').upsert({ job_id: job, ...patch, updated_at: new Date().toISOString() })
+    sb.from('reports').upsert({ job_id: job, uid: S.uid, ...patch, updated_at: new Date().toISOString() })
   );
   return repQ;
 };
@@ -1468,6 +1470,23 @@ const renderPeople = () => {
         sb.from('members').delete().eq('id', m.id).catch(e => toast(dbErr(e)));
       });
       li.append(rm);
+    }
+    // Admin can reset a member's password (temporary, never logged)
+    if (S.me && S.me.role === 'Admin' && m.id !== S.uid) {
+      const rp = h('button', { class: 'btn ghost sm', type: 'button', text: 'Reset password' });
+      twoTap(rp, 'Set temp password?', () => {
+        const newPassword = prompt('Enter a temporary password (8+ characters):');
+        if (!newPassword || newPassword.length < 8) { toast('Password must be at least 8 characters.'); return; }
+        fetch('/api/admin', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + (S.accessToken || '') },
+          body: JSON.stringify({ action: 'resetPassword', targetUserId: m.id, newPassword })
+        }).then(async res => {
+          if (!res.ok) { const d = await res.json().catch(() => ({})); toast(d.error || 'Reset failed'); return; }
+          toast('Password reset. Tell the member the new password.');
+        }).catch(e => toast('Reset failed: ' + e.message));
+      });
+      li.append(rp);
     }
     ul.append(li);
   });
