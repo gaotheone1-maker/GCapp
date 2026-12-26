@@ -1,7 +1,7 @@
 [build]
   base = "/"
   publish = "public"
-  command = "./build.sh"
+  command = "bash build.sh"
 
 [functions]
   directory = "netlify/functions"
