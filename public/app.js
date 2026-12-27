@@ -1544,14 +1544,14 @@ twoTap($('pfLeave'), 'Tap again to leave the team', async () => {
 });
 
 // ---------- two tap ----------
-const twoTap = (btn, armed, fn) => {
+function twoTap(btn, armed, fn) {
   const base = btn.textContent;
   let t = null;
   btn.addEventListener('click', () => {
     if (t) { clearTimeout(t); t = null; btn.textContent = base; btn.classList.remove('armed'); fn(); }
     else { btn.textContent = armed; btn.classList.add('armed'); t = setTimeout(() => { t = null; btn.textContent = base; btn.classList.remove('armed'); }, 3500); }
   });
-};
+}
 
 // ---------- boot ----------
 const boot = async () => {
