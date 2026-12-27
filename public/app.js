@@ -219,7 +219,7 @@ const showAuth = (kind, msg) => {
       h('label', { class: 'l', for: 'auUsername', text: 'Username' }),
       h('input', { id: 'auUsername', type: 'text', placeholder: 'gao', autocomplete: 'username' }),
       h('label', { class: 'l', for: 'auPassword', text: 'Password' }),
-      h('input', { id: 'auPassword', type: 'password', placeholder: 'Choose a password', autocomplete: 'new-password' }),
+      pwField('auPassword', 'Choose a password', 'new-password'),
       h('label', { class: 'l', for: 'auInvite', text: 'Team invite code' }),
       h('input', { id: 'auInvite', type: 'text', placeholder: 'Ask your team lead', autocomplete: 'off' }),
       h('label', { class: 'l', for: 'auTitle', text: 'Job title (optional)' }),
@@ -276,7 +276,7 @@ const showAuth = (kind, msg) => {
       h('label', { class: 'l', for: 'siUsername', text: 'Username' }),
       h('input', { id: 'siUsername', type: 'text', placeholder: 'gao', autocomplete: 'username' }),
       h('label', { class: 'l', for: 'siPassword', text: 'Password' }),
-      h('input', { id: 'siPassword', type: 'password', placeholder: 'Your password', autocomplete: 'current-password' })
+      pwField('siPassword', 'Your password', 'current-password')
     );
     const note = h('p', { class: 'status' });
     const btn = h('button', {
@@ -1542,6 +1542,21 @@ twoTap($('pfLeave'), 'Tap again to leave the team', async () => {
     showAuth('create');
   } catch (e) { toast(dbErr(e)); }
 });
+
+// ---------- password field with Show/Hide ----------
+function pwField(id, placeholder, autocomplete) {
+  const input = h('input', { id, type: 'password', placeholder, autocomplete, autocapitalize: 'off', spellcheck: 'false' });
+  const tog = h('button', { class: 'pwtog', type: 'button', text: 'Show', 'aria-pressed': 'false', 'aria-label': 'Show password' });
+  tog.addEventListener('click', () => {
+    const show = input.type === 'password';
+    input.type = show ? 'text' : 'password';
+    tog.textContent = show ? 'Hide' : 'Show';
+    tog.setAttribute('aria-pressed', show ? 'true' : 'false');
+    tog.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+    input.focus();
+  });
+  return h('div', { class: 'pw' }, input, tog);
+}
 
 // ---------- two tap ----------
 function twoTap(btn, armed, fn) {
