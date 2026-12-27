@@ -43,7 +43,7 @@ if (supabaseUrl && supabaseAnonKey) {
 // ---------- state ----------
 const S = {
   uid: null, me: null, user: null, accessToken: null,
-  jobs: [], job: null, view: 'home', chan: 'all',
+  jobs: [], job: null, view: 'home', chan: 'Everyone',
   jobMsgs: [], chanMsgs: [], ndt: [], rep: null, members: [],
   subsJob: [], subChan: null,
   ai: { turns: [], busy: false, ctl: null },
@@ -51,9 +51,9 @@ const S = {
   firstSnap: true, dialV: 0, siteKey: null, usage: null
 };
 
-const ROLES = { insp: 'Inspector', ndt: 'NDT', off: 'Office', adm: 'Admin' };
-const RCOL = { insp: 'var(--insp)', ndt: 'var(--ndt)', off: 'var(--off)' };
-const CH = { job: 'This job', all: 'Everyone', ndt: 'NDT team', off: 'Office' };
+const ROLES = { Inspector: 'Inspector', NDT: 'NDT', Office: 'Office', Admin: 'Admin' };
+const RCOL = { Inspector: 'var(--insp)', NDT: 'var(--ndt)', Office: 'var(--off)' };
+const CH = { job: 'This job', Everyone: 'Everyone', 'NDT team': 'NDT team', Office: 'Office' };
 
 // ---------- icons ----------
 const IC = {
@@ -95,7 +95,7 @@ const ago = ts => {
   if (s < 86400) return Math.floor(s / 3600) + ' h ago';
   return Math.floor(s / 86400) + ' d ago';
 };
-const roleChip = r => h('span', { class: 'chip r-' + (ROLES[r] ? r : 'insp'), text: ROLES[r] || 'Team' });
+const roleChip = r => h('span', { class: 'chip r-' + (ROLES[r] ? r : 'Inspector'), text: ROLES[r] || 'Team' });
 
 // ---------- toast ----------
 let toastT = null;
@@ -210,7 +210,7 @@ const showAuth = (kind, msg) => {
   if (kind === 'loading') {
     card.append(h('h2', { text: 'Opening your site log…' }), h('p', { class: 'hint', text: 'Signing you in.' }));
   } else if (kind === 'create') {
-    let role = 'insp';
+    let role = 'Inspector';
     card.append(
       h('h2', { text: 'Create your profile' }),
       h('p', { class: 'hint', text: 'This is how your team sees you on site.' }),
@@ -229,7 +229,7 @@ const showAuth = (kind, msg) => {
     const seg = h('div', { class: 'seg' });
     card.append(seg);
     // Sign-up may only create Inspector, NDT, or Office — never Admin.
-    const signupRoles = Object.entries(ROLES).filter(([k]) => k !== 'adm');
+    const signupRoles = Object.entries(ROLES).filter(([k]) => k !== 'Admin');
     signupRoles.forEach(([r, label]) => {
       seg.append(h('button', {
         type: 'button', 'data-r': r, text: ROLES[r],
@@ -939,7 +939,7 @@ const renderNdt = () => {
     const card = h('div', { class: 'c card' },
       h('div', { class: 'row' },
         h('h3', { text: r.method || 'Calibration' }),
-        roleChip(r.by_role || 'ndt'),
+        roleChip(r.by_role || 'NDT'),
         h('span', { class: 'savedat', text: r.date || fmtTime(r.created_at || r.ts) })
       ),
       dl
@@ -1395,7 +1395,7 @@ const setView = v => {
   const w = $('win');
   w.classList.remove('dip'); void w.offsetWidth; w.classList.add('dip');
   if (v === 'chat') {
-    if (S.chan === 'job' && !S.job) S.chan = 'all';
+    if (S.chan === 'job' && !S.job) S.chan = 'Everyone';
     renderChips(); syncMsgs(chatDocs()); scrollMsgs(true);
   }
   if (v === 'home') animDial(readiness().pct);
@@ -1503,8 +1503,7 @@ $('meBtn').addEventListener('click', () => {
   if (!S.me) return;
   $('pfName').value = S.me.name;
   $('pfTitle').value = S.me.title || '';
-  let r = S.me.role;
-  segRole($('pfRole'), () => r, x => { r = x; });
+  $('pfRole').replaceChildren(h('div', { class: 'role-text', text: S.me.role }));
   $('pfSave').onclick = async () => {
     const name = $('pfName').value.trim();
     if (!name) { $('pfName').focus(); return; }
