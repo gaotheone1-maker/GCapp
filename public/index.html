@@ -70,7 +70,7 @@ select option{color:#111}
 textarea{resize:vertical;min-height:84px}
 ::placeholder{color:rgba(255,255,255,.42)}
 .chip{font-size:11px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;padding:3px 8px;border-radius:999px;background:color-mix(in srgb,var(--c) 22%,transparent);color:var(--c);white-space:nowrap}
-.r-Inspector{--c:var(--insp)} .r-NDT{--c:var(--ndt)} .r-Office{--c:var(--off)}
+.r-Inspector{--c:var(--insp)} .r-NDT{--c:var(--ndt)} .r-Office{--c:var(--off)} .r-Admin{--c:var(--m2)}
 .hint{color:var(--muted);font-size:14px;margin:2px 0 8px}
 .empty{color:var(--muted);margin:10px 0;font-size:15px}
 .status{font-size:12px;color:var(--muted);min-height:16px;margin:4px 0 0}
@@ -243,6 +243,7 @@ textarea.big{min-height:240px;font-size:14px;line-height:1.55}
     <button class="orb" id="orb" aria-label="Open AI assistant"><span data-i="spark" data-s="30"></span></button>
     <button class="t" data-v="ndt"><span class="ic" data-i="gauge"></span><span>NDT</span></button>
     <button class="t" data-v="rep"><span class="ic" data-i="doc"></span><span>Report</span></button>
+    <button class="t" id="adminNav" data-v="admin" hidden><span class="ic" data-i="gear"></span><span>Admin</span></button>
   </nav>
   <div class="right">
     <button class="jobpill glass" id="jobBtn" aria-label="Choose job"><b id="jobBtnT">Jobs</b><span data-i="chev" data-s="16"></span></button>
@@ -357,6 +358,36 @@ textarea.big{min-height:240px;font-size:14px;line-height:1.55}
           <p class="hint">A person must read the draft against the plant and mark it approved before it goes to the client.</p>
           <div class="row"><button id="bApprove" class="btn" type="button">Mark as checked and approved</button></div>
           <p id="apprNote" class="status"></p>
+        </div>
+      </div>
+    </section>
+
+    <section id="vAdmin" class="view" hidden>
+      <div class="scrollv stack">
+        <div class="c">
+          <h3 style="font-size:17px">Connection</h3>
+          <div class="row" id="adminConnRow" style="gap:10px;align-items:center;margin-bottom:8px">
+            <span id="adminConnLight" style="width:12px;height:12px;border-radius:50%;display:inline-block;background:var(--muted)"></span>
+            <b id="adminConnText">Not set up</b>
+            <span id="adminConnMs" class="hint"></span>
+          </div>
+          <button id="adminConnRefresh" class="btn ghost sm" type="button">Refresh</button>
+          <p id="adminConnError" class="status" style="color:var(--bad)"></p>
+        </div>
+
+        <div class="c" style="margin-top:12px">
+          <h3 style="font-size:17px">Team</h3>
+          <div id="adminTeamList"></div>
+          <p class="hint">Passwords cannot be viewed. They are stored scrambled for your team's safety. Reset one and give the person the new password.</p>
+          <p id="adminTeamError" class="status" style="color:var(--bad)"></p>
+        </div>
+
+        <div class="c" style="margin-top:12px">
+          <h3 style="font-size:17px">Task scores</h3>
+          <p id="adminNeedsAttention" class="status"></p>
+          <div id="adminJobsTable"></div>
+          <div id="adminPeopleTable"></div>
+          <p id="adminJobsError" class="status" style="color:var(--bad)"></p>
         </div>
       </div>
     </section>

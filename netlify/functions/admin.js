@@ -83,7 +83,7 @@ export default async (req, context) => {
     });
   }
 
-  const { action, targetUserId, newRole } = body;
+  const { action, targetUserId, newRole, name, title } = body;
 
   if (!targetUserId) {
     return new Response(JSON.stringify({ error: 'Target user ID is required' }), {
@@ -101,6 +101,26 @@ export default async (req, context) => {
   }
 
   try {
+    if (action === 'updateProfile') {
+      if (!name || !name.trim()) {
+        return new Response(JSON.stringify({ error: 'Name is required' }), {
+          status: 400,
+          headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' }
+        });
+      }
+      const cleanName = name.trim().slice(0, 80);
+      const cleanTitle = title ? String(title).trim().slice(0, 80) : '';
+      const { error } = await adminClient
+        .from('members')
+        .update({ name: cleanName, title: cleanTitle })
+        .eq('id', targetUserId);
+      if (error) throw error;
+      return new Response(JSON.stringify({ ok: true, message: 'Profile updated' }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' }
+      });
+    }
+
     if (action === 'changeRole') {
       const allowedRoles = ['Inspector', 'NDT', 'Office'];
       if (!newRole || !allowedRoles.includes(newRole)) {

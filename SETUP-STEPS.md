@@ -120,6 +120,21 @@ The app now opens like a native app. Cached parts work offline.
 
 Never commit `.env` or any file containing real keys.
 
+## Admin dashboard
+
+The Admin screen is available to users with the `Admin` role in the `members` table. It shows three panels:
+
+- **Connection**: Hermes API server status (online / key rejected / offline / not set up) with response time.
+- **Team**: All members with name, username, role, title, join date, last sign-in, plus Edit, Reset password, and Remove actions.
+- **Task scores**: Per-job readiness (template, notes, NDT, photos, draft) and per-person task counts, plus a "Needs attention" list.
+
+To enable it:
+
+1. Make yourself Admin in Supabase (see Part D of Setup Steps).
+2. Set `HERMES_URL` and `HERMES_KEY` in Netlify environment variables for the Connection panel to work.
+3. Deploy the `netlify/functions/admin-dashboard.js` function and add the redirect in `netlify.toml` (already included).
+4. The Admin nav item appears automatically when you sign in as Admin.
+
 ## What you can test without the AI (computer can be off)
 
 Everything except the "Draft report with AI" button and the AI assistant orb. Those call `/api/ai`, which needs your Hermes server running. All of the following work with Supabase only:

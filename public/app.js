@@ -219,6 +219,7 @@ const loadProfile = async () => {
       const { data, error } = await withTimeout(10000, sb.from('members').select('*').eq('id', S.uid).single());
       if (data) {
         S.me = { uid: S.uid, name: data.name, role: data.role, title: data.title || '' };
+        showAdminNav();
         enterApp(false);
       } else if (error && error.code === 'PGRST116') {
         showAuth('create');
@@ -1433,7 +1434,7 @@ addEventListener('resize', moveInd);
 
 const setView = v => {
   S.view = v;
-  [['home', 'vHome'], ['chat', 'vChat'], ['ndt', 'vNdt'], ['rep', 'vRep']].forEach(([k, id]) => { $(id).hidden = k !== v; });
+  [['home', 'vHome'], ['chat', 'vChat'], ['ndt', 'vNdt'], ['rep', 'vRep'], ['admin', 'vAdmin']].forEach(([k, id]) => { $(id).hidden = k !== v; });
   $('dock').querySelectorAll('.t').forEach(b => { if (b.dataset.v === v) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
   moveInd();
   const w = $('win');
@@ -1443,6 +1444,7 @@ const setView = v => {
     renderChips(); syncMsgs(chatDocs()); scrollMsgs(true);
   }
   if (v === 'home') animDial(readiness().pct);
+  if (v === 'admin') fetchAdminDashboard();
 };
 
 $('dock').addEventListener('click', e => { const b = e.target.closest('.t'); if (b) setView(b.dataset.v); });
@@ -1609,6 +1611,303 @@ function twoTap(btn, armed, fn) {
     if (t) { clearTimeout(t); t = null; btn.textContent = base; btn.classList.remove('armed'); fn(); }
     else { btn.textContent = armed; btn.classList.add('armed'); t = setTimeout(() => { t = null; btn.textContent = base; btn.classList.remove('armed'); }, 3500); }
   });
+}
+
+// ---------- admin dashboard ----------
+
+function showAdminNav() {
+  const btn = $('adminNav');
+  if (!btn) return;
+  if (S.me && S.me.role === 'Admin') {
+    btn.hidden = false;
+  } else {
+    btn.hidden = true;
+  }
+}
+
+async function fetchAdminDashboard() {
+  $('adminConnError').textContent = '';
+  $('adminTeamError').textContent = '';
+  $('adminJobsError').textContent = '';
+  try {
+    const res = await fetch('/api/admin-dashboard', {
+      method: 'POST',
+      headers: await authHeaders()
+    });
+    if (res.status === 401 || res.status === 403) {
+      $('adminConnError').textContent = 'Not authorized. Sign out and sign in again.';
+      $('adminConnLight').style.background = 'var(--bad)';
+      $('adminConnText').textContent = 'Not authorized';
+      $('adminConnMs').textContent = '';
+      return;
+    }
+    if (!res.ok) {
+      $('adminConnError').textContent = 'Could not load dashboard.';
+      return;
+    }
+    const data = await res.json();
+    renderAdminConnection(data && data.hermes);
+    renderAdminTeam(data && data.people);
+    renderAdminTaskScores(data && data.jobs, data && data.peopleScores, data && data.people);
+  } catch (e) {
+    $('adminConnError').textContent = 'Could not reach the server.';
+    $('adminConnLight').style.background = 'var(--bad)';
+    $('adminConnText').textContent = 'Offline';
+    $('adminConnMs').textContent = '';
+  }
+}
+
+function renderAdminConnection(h) {
+  const light = $('adminConnLight');
+  const text = $('adminConnText');
+  const ms = $('adminConnMs');
+  const err = $('adminConnError');
+  if (!h) {
+    err.textContent = 'Connection check unavailable.';
+    light.style.background = 'var(--bad)';
+    text.textContent = 'Offline';
+    ms.textContent = '';
+    return;
+  }
+  ms.textContent = h.ms ? '· ' + h.ms + ' ms' : '';
+  if (h.status === 'online') {
+    light.style.background = 'var(--ok)';
+    text.textContent = 'Online';
+  } else if (h.status === 'key_rejected') {
+    light.style.background = 'var(--amber)';
+    text.textContent = 'Key rejected';
+  } else if (h.status === 'not_configured') {
+    light.style.background = 'var(--muted)';
+    text.textContent = 'Not set up';
+  } else {
+    light.style.background = 'var(--bad)';
+    text.textContent = 'Offline';
+  }
+}
+
+function agoStr(ts) {
+  if (!ts) return 'Never';
+  const s = Math.max(0, (Date.now() - new Date(ts).getTime()) / 1000);
+  if (s < 60) return 'just now';
+  if (s < 3600) return Math.floor(s / 60) + ' min ago';
+  if (s < 86400) return Math.floor(s / 3600) + ' h ago';
+  const d = Math.floor(s / 86400);
+  return d + ' day ago' + (d > 1 ? 's' : '');
+}
+
+function renderAdminTeam(people) {
+  const list = $('adminTeamList');
+  list.replaceChildren();
+  if (!people || !people.length) {
+    list.append(h('p', { class: 'empty', text: 'No team members.' }));
+    return;
+  }
+  people.forEach(p => {
+    const row = h('div', { class: 'row', style: 'gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)' });
+    const info = h('div', { class: 'tx', style: 'flex:1;min-width:0' });
+    info.append(h('b', { text: p.name || 'Unnamed' }));
+    if (p.username) info.append(h('small', { text: '@' + p.username }));
+    row.append(info);
+    row.append(h('span', { class: 'chip r-' + (ROLES[p.role] ? p.role : 'Inspector'), text: p.role || 'Team' }));
+    if (p.title) row.append(h('small', { text: p.title }));
+    row.append(h('small', { text: 'Joined ' + agoStr(p.created_at), style: 'margin-left:auto' }));
+    row.append(h('small', { text: 'Last: ' + agoStr(p.last_sign_in_at) }));
+    const editBtn = h('button', { class: 'btn ghost sm', type: 'button', text: 'Edit' });
+    editBtn.onclick = () => adminEditPerson(p);
+    row.append(editBtn);
+    const rpBtn = h('button', { class: 'btn ghost sm', type: 'button', text: 'Reset password' });
+    rpBtn.onclick = () => adminResetPassword(p);
+    row.append(rpBtn);
+    const rmBtn = h('button', { class: 'btn ghost sm', type: 'button', text: 'Remove' });
+    twoTap(rmBtn, 'Remove?', () => adminRemovePerson(p));
+    row.append(rmBtn);
+    list.append(row);
+  });
+}
+
+function renderAdminTaskScores(jobs, peopleScores, people) {
+  const needs = $('adminNeedsAttention');
+  const now = Date.now();
+  const attention = [];
+  (jobs || []).forEach(j => {
+    if (j.readiness.pct < 60) attention.push(j.name + ' is at ' + j.readiness.pct + '% readiness');
+    if (j.reportStatus === 'draft' && j.updatedAt) {
+      const days = (now - new Date(j.updatedAt).getTime()) / 86400000;
+      if (days > 2) attention.push(j.name + ' draft not approved after 2 days');
+    }
+  });
+  (people || []).forEach(p => {
+    if (p.last_sign_in_at) {
+      const days = (now - new Date(p.last_sign_in_at).getTime()) / 86400000;
+      if (days > 7) attention.push(p.name + ' has not signed in for ' + Math.floor(days) + ' days');
+    } else {
+      attention.push(p.name + ' has never signed in');
+    }
+  });
+  needs.textContent = attention.length ? 'Needs attention: ' + attention.join('; ') : '';
+
+  const jobsDiv = $('adminJobsTable');
+  jobsDiv.replaceChildren();
+  if (!jobs || !jobs.length) {
+    jobsDiv.append(h('p', { class: 'empty', text: 'No jobs.' }));
+  } else {
+    const table = h('table', { style: 'width:100%;border-collapse:collapse' });
+    const thead = h('thead');
+    const headerRow = h('tr');
+    ['Job', 'Template', 'Notes', 'NDT', 'Photos', 'Draft', 'Progress', 'Status'].forEach(text => {
+      headerRow.append(h('th', { style: 'text-align:left;padding:6px;font-size:12px;color:var(--muted);border-bottom:1px solid var(--line)', text: text }));
+    });
+    thead.append(headerRow);
+    table.append(thead);
+    const tbody = h('tbody');
+    (jobs || []).forEach(j => {
+      const tr = h('tr', { style: 'border-bottom:1px solid var(--line)' });
+      tr.append(h('td', { style: 'padding:6px;font-weight:700', text: j.name }));
+      ['template', 'notes', 'ndt', 'photos', 'draft'].forEach(key => {
+        const td = h('td', { style: 'padding:6px;text-align:center' });
+        if (j.readiness[key]) {
+          td.append(h('span', { class: 'chip', style: 'font-size:9px;padding:2px 6px;background:rgba(111,227,176,.2);color:var(--ok)', text: '✓' }));
+        } else {
+          td.append(h('span', { class: 'chip', style: 'font-size:9px;padding:2px 6px;background:rgba(255,255,255,.1);color:var(--muted)', text: '✗' }));
+        }
+        tr.append(td);
+      });
+      const progTd = h('td', { style: 'padding:6px' });
+      const barWrap = h('div', { style: 'background:rgba(255,255,255,.1);border-radius:999px;height:8px;width:80px' });
+      const barFill = h('div', { style: 'background:var(--grad);border-radius:999px;height:100%;width:' + j.readiness.pct + '%' });
+      barWrap.append(barFill);
+      progTd.append(barWrap);
+      progTd.append(h('div', { style: 'font-size:11px;color:var(--muted);margin-top:2px', text: j.readiness.pct + '%' }));
+      tr.append(progTd);
+      const statusTd = h('td', { style: 'padding:6px' });
+      if (j.reportStatus === 'approved') {
+        statusTd.append(h('span', { class: 'pill', text: 'Approved' }));
+      } else if (j.reportStatus === 'draft') {
+        statusTd.append(h('span', { class: 'pill draft', text: 'Draft' }));
+      } else {
+        statusTd.append(h('span', { class: 'hint', text: '—' }));
+      }
+      tr.append(statusTd);
+      tbody.append(tr);
+    });
+    table.append(tbody);
+    jobsDiv.append(table);
+  }
+
+  const peopleDiv = $('adminPeopleTable');
+  peopleDiv.replaceChildren();
+  if (!peopleScores || !peopleScores.length) {
+    peopleDiv.append(h('p', { class: 'empty', text: 'No scores.' }));
+    return;
+  }
+  peopleDiv.append(h('p', { class: 'step', text: 'Task scores by person', style: 'margin:12px 0 6px' }));
+  const maxTotal = Math.max(0, ...(peopleScores.map(s => s.total)));
+  const ptTable = h('table', { style: 'width:100%;border-collapse:collapse' });
+  const pthead = h('thead');
+  const ptheadRow = h('tr');
+  ['Person', 'NDT', 'Photos', 'Drafts', 'Approvals', 'Total', 'Progress'].forEach(text => {
+    ptheadRow.append(h('th', { style: 'text-align:left;padding:6px;font-size:12px;color:var(--muted);border-bottom:1px solid var(--line)', text: text }));
+  });
+  pthead.append(ptheadRow);
+  ptTable.append(pthead);
+  const ptbody = h('tbody');
+  (peopleScores || []).forEach(s => {
+    const tr = h('tr', { style: 'border-bottom:1px solid var(--line)' });
+    tr.append(h('td', { style: 'padding:6px;font-weight:700', text: s.name }));
+    ['ndt', 'photos', 'drafts', 'approvals'].forEach(key => {
+      tr.append(h('td', { style: 'padding:6px;text-align:center', text: s[key] }));
+    });
+    tr.append(h('td', { style: 'padding:6px;font-weight:700', text: s.total }));
+    const progTd = h('td', { style: 'padding:6px' });
+    const pct = maxTotal > 0 ? Math.round(s.total / maxTotal * 100) : 0;
+    const barWrap = h('div', { style: 'background:rgba(255,255,255,.1);border-radius:999px;height:8px;width:80px' });
+    const barFill = h('div', { style: 'background:var(--grad);border-radius:999px;height:100%;width:' + pct + '%' });
+    barWrap.append(barFill);
+    progTd.append(barWrap);
+    tr.append(progTd);
+    ptbody.append(tr);
+  });
+  ptTable.append(ptbody);
+  peopleDiv.append(ptTable);
+}
+
+async function adminEditPerson(p) {
+  const name = prompt('Edit name for ' + (p.name || 'this person') + ':', p.name || '');
+  if (name === null) return;
+  const title = prompt('Edit job title:', p.title || '');
+  if (title === null) return;
+  const role = prompt('Edit role (Inspector, NDT, Office):', p.role || '');
+  if (role === null) return;
+
+  try {
+    const res = await fetch('/api/admin', {
+      method: 'POST',
+      headers: await authHeaders(),
+      body: JSON.stringify({ action: 'updateProfile', targetUserId: p.id, name: name, title: title })
+    });
+    if (!res.ok) {
+      const d = await res.json().catch(() => ({}));
+      toast(d.error || 'Update failed');
+      return;
+    }
+    const allowedRoles = ['Inspector', 'NDT', 'Office'];
+    if (role && role !== p.role && allowedRoles.includes(role)) {
+      const res2 = await fetch('/api/admin', {
+        method: 'POST',
+        headers: await authHeaders(),
+        body: JSON.stringify({ action: 'changeRole', targetUserId: p.id, newRole: role })
+      });
+      if (!res2.ok) {
+        const d2 = await res2.json().catch(() => ({}));
+        toast(d2.error || 'Role change failed');
+        return;
+      }
+    }
+    toast('Profile updated.');
+    fetchAdminDashboard();
+  } catch (e) {
+    toast('Update failed: ' + e.message);
+  }
+}
+
+async function adminResetPassword(p) {
+  const newPassword = prompt('New password for ' + (p.name || 'this person') + ' (8+ chars):');
+  if (!newPassword) return;
+  if (newPassword.length < 8) { toast('Password must be at least 8 characters.'); return; }
+  try {
+    const res = await fetch('/api/admin', {
+      method: 'POST',
+      headers: await authHeaders(),
+      body: JSON.stringify({ action: 'resetPassword', targetUserId: p.id, newPassword: newPassword })
+    });
+    if (!res.ok) {
+      const d = await res.json().catch(() => ({}));
+      toast(d.error || 'Reset failed');
+      return;
+    }
+    toast('Password reset. Tell the member the new password.');
+  } catch (e) {
+    toast('Reset failed: ' + e.message);
+  }
+}
+
+async function adminRemovePerson(p) {
+  try {
+    const res = await fetch('/api/admin', {
+      method: 'POST',
+      headers: await authHeaders(),
+      body: JSON.stringify({ action: 'removePerson', targetUserId: p.id })
+    });
+    if (!res.ok) {
+      const d = await res.json().catch(() => ({}));
+      toast(d.error || 'Remove failed');
+      return;
+    }
+    toast('Person removed.');
+    fetchAdminDashboard();
+  } catch (e) {
+    toast('Remove failed: ' + e.message);
+  }
 }
 
 // ---------- boot ----------
