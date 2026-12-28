@@ -178,10 +178,12 @@ const signOut = async () => {
 // listen to auth changes
 if (sb) {
   sb.auth.onAuthStateChange((event, session) => {
-    if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED') {
-      S.user = session.user;
-      S.uid = session.user.id;
-      S.accessToken = session.access_token;
+    if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED' || event === 'INITIAL_SESSION') {
+      if (session) {
+        S.user = session.user;
+        S.uid = session.user.id;
+        S.accessToken = session.access_token;
+      }
       if (event === 'SIGNED_IN') {
         setTimeout(() => { if (!S.me) loadProfile(); }, 0);
       }
@@ -1176,13 +1178,16 @@ const buildPrompt = () => {
 };
 
 // AI call via /api/ai (Netlify Function) -> Hermes server
+async function authHeaders() {
+  const { data } = await sb.auth.getSession();
+  const token = data && data.session ? data.session.access_token : '';
+  return { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token };
+}
+
 const aiFetch = async (prompt, signal, onText) => {
   const res = await fetch('/api/ai', {
     method: 'POST',
-    headers: { 
-      'Content-Type': 'application/json',
-      'Authorization': `Bearer ${S.accessToken || ''}`
-    },
+    headers: await authHeaders(),
     body: JSON.stringify({
       model: 'hermes',
       messages: [{ role: 'user', content: prompt }],
@@ -1192,6 +1197,16 @@ const aiFetch = async (prompt, signal, onText) => {
     signal
   });
   if (!res.ok) {
+    if (res.status === 401) {
+      const err = new Error("Your session expired. Sign out and sign in again.");
+      err.code = 'session_expired';
+      throw err;
+    }
+    if (res.status === 500 || res.status === 502) {
+      const err = new Error("The AI is offline right now. Try again later.");
+      err.code = 'ai_offline';
+      throw err;
+    }
     const err = new Error('AI server error');
     err.code = 'upstream_error';
     throw err;
@@ -1343,8 +1358,9 @@ const aiMsg = e => {
     rate_limited: 'Too many requests. Wait a minute and try again.',
     prompt_too_large: 'Too much material to read at once. Shorten the template or notes.',
     refused: 'The assistant declined this request. Change the wording and try again.',
-    session_expired: 'Sign in again, then retry.',
+    session_expired: 'Your session expired. Sign out and sign in again.',
     empty_completion: 'Nothing came back. Try again.',
+    ai_offline: 'The AI is offline right now. Try again later.',
     upstream_error: 'Connection problem. The AI server may be offline. Check that this computer is on.'
   }[c]) || 'The AI could not answer. Try again.';
 };
@@ -1369,7 +1385,7 @@ const aiAsk = async (q) => {
     // For the assistant, send as a single prompt (non-streaming) to keep it simple
     const res = await fetch('/api/ai', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: await authHeaders(),
       body: JSON.stringify({
         model: 'hermes',
         messages: input,
@@ -1502,12 +1518,12 @@ const renderPeople = () => {
     // Admin can reset a member's password (temporary, never logged)
     if (S.me && S.me.role === 'Admin' && m.id !== S.uid) {
       const rp = h('button', { class: 'btn ghost sm', type: 'button', text: 'Reset password' });
-      twoTap(rp, 'Set temp password?', () => {
+      twoTap(rp, 'Set temp password?', async () => {
         const newPassword = prompt('Enter a temporary password (8+ characters):');
         if (!newPassword || newPassword.length < 8) { toast('Password must be at least 8 characters.'); return; }
         fetch('/api/admin', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + (S.accessToken || '') },
+          headers: await authHeaders(),
           body: JSON.stringify({ action: 'resetPassword', targetUserId: m.id, newPassword })
         }).then(async res => {
           if (!res.ok) { const d = await res.json().catch(() => ({})); toast(d.error || 'Reset failed'); return; }
