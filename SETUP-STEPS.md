@@ -135,6 +135,18 @@ To enable it:
 3. Deploy the `netlify/functions/admin-dashboard.js` function and add the redirect in `netlify.toml` (already included).
 4. The Admin nav item appears automatically when you sign in as Admin.
 
+## Zwane GVI Rev 03 template
+
+A built-in Zwane GVI Rev 03 visual inspection report template is available on the Report screen. Click "Use Zwane GVI Rev 03" to insert it into the template field. The template uses only generic placeholders (e.g. [Client], [Site], [Unit]) — no real client data is included.
+
+When the Zwane template is active, the AI drafting rules are adjusted to:
+- Use only facts from job notes, chat, NDT records and template fields
+- Write "N/A" only when the notes explicitly say N/A, otherwise "NOT PROVIDED"
+- Never invent measurements, serial numbers, report numbers or names
+- Leave all signature and approval lines blank ("Signature: ____")
+
+The "Export PDF" button opens a print-friendly A4 view of the draft for Save as PDF. The "Template reference" button shows the form layout filled only with placeholders.
+
 ## What you can test without the AI (computer can be off)
 
 Everything except the "Draft report with AI" button and the AI assistant orb. Those call `/api/ai`, which needs your Hermes server running. All of the following work with Supabase only:

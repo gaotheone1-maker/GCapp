@@ -1046,6 +1046,167 @@ $('bTplSave').addEventListener('click', () => {
     .catch(e => toast(dbErr(e)));
 });
 
+// Use built-in Zwane GVI Rev 03 template
+$('bTplZwane').addEventListener('click', () => {
+  $('tplText').value = ZWANE_GVI_REV03_TEMPLATE;
+  S.dirty.tpl = true;
+  toast('Zwane GVI Rev 03 template loaded.');
+});
+
+// Show template reference sheet (placeholders only)
+$('bTplRef').addEventListener('click', () => {
+  renderTplRef();
+  openSheet('tplRefSheet');
+});
+
+// Export PDF: render draft into print-friendly A4 view and trigger browser print
+$('bPdf').addEventListener('click', () => {
+  const t = $('draft').value.trim();
+  if (!t) { toast('Nothing to export yet.'); return; }
+  renderPdfView(t);
+  const pv = $('pdfView');
+  pv.hidden = false;
+  // Give the DOM a moment to render, then print
+  setTimeout(() => {
+    window.print();
+    setTimeout(() => { pv.hidden = true; }, 1000);
+  }, 100);
+});
+
+// ---------- Zwane GVI Rev 03 helpers ----------
+
+// Render the template reference sheet with placeholder-only content
+function renderTplRef() {
+  const box = $('tplRefContent');
+  box.replaceChildren();
+  const tpl = ZWANE_GVI_REV03_TEMPLATE;
+  const lines = tpl.split('\n');
+  let curSection = null;
+  lines.forEach(line => {
+    if (line === 'ZWANE GVI REV 03 — VISUAL INSPECTION REPORT') {
+      box.append(h('div', { class: 'tpl-ref-header' },
+        h('p', { class: 'tpl-ref-title', text: 'Zwane GVI Rev 03 — Visual Inspection Report' }),
+        h('p', { class: 'tpl-ref-sub', text: 'Sample form — placeholder values only' })
+      ));
+      return;
+    }
+    if (line.match(/^[A-Z][A-Za-z ,()'-]+:$/) && line.length < 60 && !line.includes('[')) {
+      // Section title
+      curSection = h('div', { class: 'tpl-ref-section' });
+      box.append(curSection);
+      curSection.append(h('div', { class: 'tpl-ref-section-title', text: line.replace(':', '') }));
+      return;
+    }
+    if (curSection && line.trim() === '') return;
+    if (line.startsWith('[') && line.endsWith(']')) {
+      // Placeholder field line
+      const key = line.slice(1, -1);
+      const row = h('div', { class: 'tpl-ref-field-row' });
+      row.append(h('div', { class: 'tpl-ref-field' },
+        h('b', { text: key + ':' }),
+        h('span', { text: '[' + key + ']' })
+      ));
+      if (curSection) curSection.append(row); else box.append(row);
+      return;
+    }
+    if (line.startsWith('RESULTS')) {
+      curSection = h('div', { class: 'tpl-ref-section' });
+      box.append(curSection);
+      curSection.append(h('div', { class: 'tpl-ref-section-title', text: 'Results' }));
+      const res = h('div', { class: 'tpl-ref-results' });
+      curSection.append(res);
+      ['Element 1', 'Element 2', 'Element 3'].forEach(el => {
+        const r = h('div', { class: 'tpl-ref-result-row' });
+        r.append(h('div', { class: 'tpl-ref-result-elem', text: el + ':' }));
+        r.append(h('div', { class: 'tpl-ref-result-val', text: '[' + el.toLowerCase() + ' result]' }));
+        res.append(r);
+      });
+      return;
+    }
+    if (curSection) {
+      curSection.append(h('div', { class: 'tpl-ref-text-line', text: line }));
+    } else {
+      box.append(h('div', { class: 'tpl-ref-text-line', text: line }));
+    }
+  });
+}
+
+// Populate the PDF print view from a draft text string
+function renderPdfView(draftText) {
+  const lines = draftText.split('\n');
+  const set = (id, val) => { const el = $(id); if (el) el.textContent = val || ''; };
+  // Map draft lines to PDF fields by looking for "Label: value" patterns
+  const parsed = {};
+  lines.forEach(l => {
+    const m = l.match(/^([A-Za-z ]+):\s*(.*)$/);
+    if (m) parsed[m[1].trim().toLowerCase()] = m[2].trim();
+  });
+  set('pdfReportNo', parsed['report no'] || '[Report No]');
+  set('pdfDate', parsed['date'] || '[Date]');
+  set('pdfSheet', parsed['sheet'] || '[Sheet]');
+  set('pdfClient', parsed['client'] || '[Client]');
+  set('pdfSite', parsed['site'] || '[Site]');
+  set('pdfUnit', parsed['unit'] || '[Unit]');
+  set('pdfElevation', parsed['elevation'] || '[Elevation]');
+  set('pdfJobNo', parsed['job no'] || '[Job No]');
+  set('pdfRequestNo', parsed['request no'] || '[Request No]');
+  set('pdfManufacturer', parsed['manufacturer'] || '[Manufacturer]');
+  set('pdfMaterial', parsed['material'] || '[Material]');
+  set('pdfSurfacePrep', parsed['surface prep method'] || '[Surface prep method]');
+  set('pdfDesignTemp', parsed['design temp'] || '[Design temp]');
+  set('pdfDesignWt', parsed['design wt'] || '[Design WT]');
+  set('pdfSerialNo', parsed['serial number'] || '[Serial number]');
+  set('pdfDescription', parsed['description'] || '[Description]');
+  set('pdfDimensions', parsed['dimensions'] || '[Dimensions]');
+  set('pdfDrawingNo', parsed['drawing no'] || '[Drawing No]');
+  set('pdfProcedures', parsed['procedure(s)'] || '[Procedure(s)]');
+  set('pdfDesignPressure', parsed['design pressure'] || '[Design pressure]');
+  set('pdfMinT', parsed['min t'] || '[Min T]');
+  set('pdfDesignCode', parsed['design code'] || '[Design code]');
+  set('pdfTorch', parsed['torch'] || '[Torch]');
+  set('pdfDepthGauge', parsed['depth gauge'] || '[Depth gauge]');
+  set('pdfWeldingGauge', parsed['welding gauge'] || '[Welding gauge]');
+  set('pdfOther', parsed['other'] || '[Other]');
+  set('pdfLightMeter', parsed['light meter make/serial'] || '[Light meter make/serial]');
+  set('pdfLightMeasurement', parsed['light measurement'] || '[Light measurement]');
+  set('pdfWtMeter', parsed['wt meter'] || '[WT meter]');
+  set('pdfStepwedge', parsed['stepwedge'] || '[Stepwedge]');
+  set('pdfProbeFreq', parsed['probe frequency'] || '[Probe frequency]');
+  set('pdfInspectionMirror', parsed['inspection mirror'] || '[Inspection mirror]');
+  set('pdfLimitation', parsed['limitation of inspection'] || '[Limitation of inspection]');
+  set('pdfRisk', parsed['risk'] || '[Risk]');
+  set('pdfNote', parsed['note'] || '[Note]');
+
+  // Results section
+  const resultsBox = $('pdfResults');
+  resultsBox.replaceChildren();
+  let inResults = false;
+  lines.forEach(l => {
+    if (l.trim() === 'RESULTS') { inResults = true; return; }
+    if (inResults && l.trim() && !l.startsWith('[')) {
+      const parts = l.split(':');
+      if (parts.length >= 2) {
+        const r = h('div', { class: 'pdf-result-row' });
+        r.append(h('div', { class: 'pdf-result-elem', text: parts[0].trim() + ':' }));
+        r.append(h('div', { class: 'pdf-result-val', text: parts.slice(1).join(':').trim() }));
+        resultsBox.append(r);
+      }
+    }
+  });
+  if (resultsBox.children.length === 0) {
+    resultsBox.append(h('div', { class: 'pdf-result-row' },
+      h('div', { class: 'pdf-result-elem', text: '[Element 1]:' }),
+      h('div', { class: 'pdf-result-val', text: '[Result]' })
+    ));
+  }
+
+  // Sign-off names from draft if present
+  set('pdfInspName', parsed['inspector — name'] || parsed['name'] || '[Name]');
+  set('pdfSupName', parsed['supervisor — name'] || '[Name]');
+  set('pdfClientName', parsed['client — name'] || '[Name]');
+  set('pdfAiaName', parsed['aia — name'] || '[Name]');
+}
+
 const readTemplate = f => {
   if (/\.docx$/i.test(f.name)) {
     if (!window.JSZip) return Promise.reject(new Error('Word reader did not load. Paste the template text instead.'));
@@ -1148,6 +1309,13 @@ const buildPrompt = () => {
   const tpl = $('tplText').value.trim().slice(0, 60000);
   const notes = $('notes').value.trim();
   const todayStr = new Date().toLocaleDateString([], { day: 'numeric', month: 'long', year: 'numeric' });
+  const isZwane = tpl.includes('ZWANE GVI REV 03');
+  const zwaneRules = isZwane ? [
+    '7. This is a Zwane GVI Rev 03 form. Only use facts present in the job notes, chat, NDT records and template fields.',
+    '8. Write N/A only if the notes explicitly say N/A. For anything missing, write NOT PROVIDED.',
+    '9. Never invent measurements, serial numbers, report numbers or names.',
+    '10. Leave all signature and approval lines blank: write Signature: ____.'
+  ].join('\\n') : '';
   return [
     'You are drafting a plant inspection report for an inspection team working on boilers and pressure equipment in South Africa. A qualified inspector will review everything you write.',
     '',
@@ -1157,7 +1325,8 @@ const buildPrompt = () => {
     '3. Where the template asks for something the source material does not contain, write [MISSING: what is needed] in that spot.',
     '4. Use formal, concise inspection language. Keep every measurement with its unit exactly as given.',
     '5. Write plain text only. Put each section heading on its own line starting with "# ". Do not use Markdown tables, bold or bullets with asterisks. Write table rows as "Label<TAB>Value" lines with a real tab character between columns.',
-    '6. After the report, add a final section "# REVIEWER CHECKLIST" listing every [MISSING] item, any conflicts between the sources, and any point that needs the inspector\'s judgement.',
+    '6. After the report, add a final section "# REVIEWER CHECKLIST" listing every [MISSING] item, conflicts and any point needing the inspector judgement.',
+    zwaneRules,
     '',
     'TODAY: ' + todayStr,
     '',
@@ -1177,6 +1346,63 @@ const buildPrompt = () => {
     chat || '(none)'
   ].join('\n');
 };
+
+// Zwane GVI Rev 03 built-in template (generic placeholders only — no real client data)
+const ZWANE_GVI_REV03_TEMPLATE = `ZWANE GVI REV 03 — VISUAL INSPECTION REPORT
+
+Report No: [Report No]
+Date: [Date]
+Client: [Client]
+Site: [Site]
+Unit: [Unit]
+Sheet: [Sheet]
+
+Elevation: [Elevation]
+Job No: [Job No]
+Request No: [Request No]
+
+Manufacturer: [Manufacturer]
+Material: [Material]
+Surface prep method: [Surface prep method]
+Design temp: [Design temp]
+Design WT: [Design WT]
+Serial number: [Serial number]
+Description: [Description]
+Dimensions: [Dimensions]
+Drawing No: [Drawing No]
+Procedure(s): [Procedure(s)]
+Design pressure: [Design pressure]
+Min T: [Min T]
+Design code: [Design code]
+
+Equipment used:
+Torch: [Torch]
+Depth gauge: [Depth gauge]
+Welding gauge: [Welding gauge]
+Other: [Other]
+Light meter make/serial: [Light meter make/serial]
+Light measurement: [Light measurement]
+WT meter: [WT meter]
+Stepwedge: [Stepwedge]
+Probe frequency: [Probe frequency]
+Inspection mirror: [Inspection mirror]
+
+Visual inspection was carried out on the above mentioned component with the following results:
+
+RESULTS
+[Element 1]: [Result]
+[Element 2]: [Result]
+[Element 3]: [Result]
+
+Limitation of inspection: [Limitation of inspection]
+Risk: [Risk]
+Note: [Note]
+
+SIGN-OFF
+Inspector — Qualification: [Qualification] | Name: [Name] | Signature: ____ | Date signed: [Date signed]
+Supervisor — Name: [Name] | Signature: ____
+Client — Name: [Name] | Signature: ____
+AIA — Name: [Name] | Signature: ____`;
 
 // AI call via /api/ai (Netlify Function) -> Hermes server
 async function authHeaders() {

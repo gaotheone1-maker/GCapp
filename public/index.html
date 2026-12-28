@@ -230,6 +230,62 @@ textarea.big{min-height:240px;font-size:14px;line-height:1.55}
   .toast{padding-bottom:40px}
   .jobpill{max-width:320px}
 }
+
+/* Print-friendly A4 view for PDF export */
+@media print {
+  body { background: #fff !important; color: #000 !important; overflow: hidden; display: block; }
+  .shell, .auth, .sheet, .toast, .orb, .dock, .right, #win > * { display: none !important; }
+  #pdfView { display: block !important; position: static !important; width: 100%; height: auto; overflow: visible; }
+  .pdf-page { width: 210mm; min-height: 297mm; margin: 0 auto; background: #fff; padding: 20mm; box-sizing: border-box; page-break-after: always; }
+  .pdf-page:last-child { page-break-after: auto; }
+  .pdf-header { border-bottom: 2px solid #000; padding-bottom: 8px; margin-bottom: 12px; }
+  .pdf-title { text-align: center; font-size: 16px; font-weight: 800; margin: 0 0 4px; }
+  .pdf-sub { text-align: center; font-size: 11px; color: #555; margin: 0 0 12px; }
+  .pdf-field-row { display: flex; flex-wrap: wrap; gap: 12px 24px; margin-bottom: 8px; }
+  .pdf-field { flex: 1 1 200px; font-size: 11px; }
+  .pdf-field b { color: #000; }
+  .pdf-field span { color: #555; }
+  .pdf-section { margin-top: 14px; page-break-inside: avoid; }
+  .pdf-section-title { font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em; border-bottom: 1px solid #000; padding-bottom: 3px; margin-bottom: 6px; }
+  .pdf-equipment { display: flex; flex-wrap: wrap; gap: 12px; font-size: 10px; }
+  .pdf-equip-item { flex: 1 1 150px; }
+  .pdf-results { border: 1px solid #000; padding: 8px; font-size: 10px; margin-top: 6px; }
+  .pdf-result-row { display: flex; gap: 12px; margin-bottom: 4px; }
+  .pdf-result-elem { flex: 1; border-bottom: 1px solid #ccc; padding-bottom: 2px; }
+  .pdf-result-val { flex: 1; border-bottom: 1px solid #ccc; padding-bottom: 2px; }
+  .pdf-text-line { font-size: 10px; margin-bottom: 4px; }
+  .pdf-signoff { margin-top: 14px; border-collapse: collapse; font-size: 10px; width: 100%; }
+  .pdf-signoff td { border: 1px solid #000; padding: 6px 8px; height: 30px; vertical-align: bottom; }
+  .pdf-signoff td.sig-line { height: 40px; }
+  .no-print { display: none !important; }
+}
+
+/* Template reference sheet (on-screen) */
+.tpl-ref-sheet { width: 100%; max-width: 210mm; margin: 0 auto; font-size: 10px; line-height: 1.4; }
+.tpl-ref-header { border-bottom: 2px solid #000; padding-bottom: 6px; margin-bottom: 8px; text-align: center; }
+.tpl-ref-title { font-size: 14px; font-weight: 800; margin: 0; }
+.tpl-ref-sub { font-size: 9px; color: #555; margin: 0; }
+.tpl-ref-field-row { display: flex; flex-wrap: wrap; gap: 8px 16px; margin-bottom: 6px; }
+.tpl-ref-field { flex: 1 1 150px; }
+.tpl-ref-field b { color: #000; }
+.tpl-ref-field span { color: #555; }
+.tpl-ref-section { margin-top: 10px; page-break-inside: avoid; }
+.tpl-ref-section-title { font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em; border-bottom: 1px solid #000; padding-bottom: 2px; margin-bottom: 4px; }
+.tpl-ref-equipment { display: flex; flex-wrap: wrap; gap: 8px; font-size: 9px; }
+.tpl-ref-equip-item { flex: 1 1 120px; }
+.tpl-ref-results { border: 1px solid #000; padding: 6px; font-size: 9px; margin-top: 4px; }
+.tpl-ref-result-row { display: flex; gap: 8px; margin-bottom: 3px; }
+.tpl-ref-result-elem { flex: 1; border-bottom: 1px solid #ccc; padding-bottom: 2px; }
+.tpl-ref-result-val { flex: 1; border-bottom: 1px solid #ccc; padding-bottom: 2px; }
+.tpl-ref-text-line { font-size: 9px; margin-bottom: 3px; }
+.tpl-ref-signoff { margin-top: 10px; border-collapse: collapse; font-size: 9px; width: 100%; }
+.tpl-ref-signoff td { border: 1px solid #000; padding: 4px 6px; height: 24px; vertical-align: bottom; }
+.tpl-ref-signoff td.sig-line { height: 30px; }
+
+@media (max-width: 400px) {
+  .tpl-ref-sheet { width: 100%; padding: 0 4px; box-sizing: border-box; }
+  .pdf-page { width: 100%; min-height: auto; padding: 12px; }
+}
 </style>
 </head>
 <body>
@@ -342,7 +398,7 @@ textarea.big{min-height:240px;font-size:14px;line-height:1.55}
           <input id="tplFile" type="file" accept=".docx,.txt,.md,.csv" hidden>
           <label class="l" for="tplText">Template text</label>
           <textarea id="tplText" placeholder="Or paste the template here"></textarea>
-          <div class="row" style="margin-top:10px"><button id="bTplSave" class="btn ghost sm" type="button">Save template</button></div>
+          <div class="row" style="margin-top:10px"><button id="bTplSave" class="btn ghost sm" type="button">Save template</button><button id="bTplZwane" class="btn ghost sm" type="button">Use Zwane GVI Rev 03</button><button id="bTplRef" class="btn ghost sm" type="button">Template reference</button></div>
         </div>
         <div class="c">
           <p class="step">Step 2 · Inspector notes</p>
@@ -357,7 +413,7 @@ textarea.big{min-height:240px;font-size:14px;line-height:1.55}
           <p id="genNote" class="status"></p>
           <label class="l" for="draft">Report draft (editable)</label>
           <textarea id="draft" class="big" placeholder="The draft appears here. Read it, fix it, then approve it."></textarea>
-          <div class="row" style="margin-top:10px"><button id="bSaveDraft" class="btn ghost sm" type="button">Save changes</button><button id="bCopy" class="btn ghost sm" type="button">Copy</button><button id="bDocx" class="btn ghost sm" type="button" hidden>Download Word</button></div>
+          <div class="row" style="margin-top:10px"><button id="bSaveDraft" class="btn ghost sm" type="button">Save changes</button><button id="bCopy" class="btn ghost sm" type="button">Copy</button><button id="bDocx" class="btn ghost sm" type="button" hidden>Download Word</button><button id="bPdf" class="btn ghost sm" type="button">Export PDF</button></div>
         </div>
         <div class="c">
           <p class="step">Step 4 · Check and approve</p>
@@ -442,6 +498,108 @@ textarea.big{min-height:240px;font-size:14px;line-height:1.55}
 
 <div id="box" class="box" hidden></div>
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+<!-- PDF print-friendly view (shown only when printing) -->
+<div id="pdfView" class="no-print" hidden>
+  <div class="pdf-page">
+    <div class="pdf-header">
+      <p class="pdf-title" id="pdfTitle">Zwane GVI Rev 03 — Visual Inspection Report</p>
+      <p class="pdf-sub" id="pdfSub">Client: [Client] · Site: [Site] · Unit: [Unit]</p>
+    </div>
+    <div class="pdf-field-row">
+      <div class="pdf-field"><b>Report No:</b> <span id="pdfReportNo">[Report No]</span></div>
+      <div class="pdf-field"><b>Date:</b> <span id="pdfDate">[Date]</span></div>
+      <div class="pdf-field"><b>Sheet:</b> <span id="pdfSheet">[Sheet]</span></div>
+    </div>
+    <div class="pdf-field-row">
+      <div class="pdf-field"><b>Elevation:</b> <span id="pdfElevation">[Elevation]</span></div>
+      <div class="pdf-field"><b>Job No:</b> <span id="pdfJobNo">[Job No]</span></div>
+      <div class="pdf-field"><b>Request No:</b> <span id="pdfRequestNo">[Request No]</span></div>
+    </div>
+    <div class="pdf-field-row">
+      <div class="pdf-field"><b>Manufacturer:</b> <span id="pdfManufacturer">[Manufacturer]</span></div>
+      <div class="pdf-field"><b>Material:</b> <span id="pdfMaterial">[Material]</span></div>
+      <div class="pdf-field"><b>Surface prep:</b> <span id="pdfSurfacePrep">[Surface prep method]</span></div>
+    </div>
+    <div class="pdf-field-row">
+      <div class="pdf-field"><b>Design temp:</b> <span id="pdfDesignTemp">[Design temp]</span></div>
+      <div class="pdf-field"><b>Design WT:</b> <span id="pdfDesignWt">[Design WT]</span></div>
+      <div class="pdf-field"><b>Serial no:</b> <span id="pdfSerialNo">[Serial number]</span></div>
+    </div>
+    <div class="pdf-field-row">
+      <div class="pdf-field"><b>Description:</b> <span id="pdfDescription">[Description]</span></div>
+      <div class="pdf-field"><b>Dimensions:</b> <span id="pdfDimensions">[Dimensions]</span></div>
+      <div class="pdf-field"><b>Drawing No:</b> <span id="pdfDrawingNo">[Drawing No]</span></div>
+    </div>
+    <div class="pdf-field-row">
+      <div class="pdf-field"><b>Procedure(s):</b> <span id="pdfProcedures">[Procedure(s)]</span></div>
+      <div class="pdf-field"><b>Design pressure:</b> <span id="pdfDesignPressure">[Design pressure]</span></div>
+      <div class="pdf-field"><b>Min T:</b> <span id="pdfMinT">[Min T]</span></div>
+      <div class="pdf-field"><b>Design code:</b> <span id="pdfDesignCode">[Design code]</span></div>
+    </div>
+    <div class="pdf-section">
+      <div class="pdf-section-title">Equipment used</div>
+      <div class="pdf-equipment">
+        <div class="pdf-equip-item"><b>Torch:</b> <span id="pdfTorch">[Torch]</span></div>
+        <div class="pdf-equip-item"><b>Depth gauge:</b> <span id="pdfDepthGauge">[Depth gauge]</span></div>
+        <div class="pdf-equip-item"><b>Welding gauge:</b> <span id="pdfWeldingGauge">[Welding gauge]</span></div>
+        <div class="pdf-equip-item"><b>Other:</b> <span id="pdfOther">[Other]</span></div>
+        <div class="pdf-equip-item"><b>Light meter:</b> <span id="pdfLightMeter">[Light meter make/serial]</span></div>
+        <div class="pdf-equip-item"><b>Light measurement:</b> <span id="pdfLightMeasurement">[Light measurement]</span></div>
+        <div class="pdf-equip-item"><b>WT meter:</b> <span id="pdfWtMeter">[WT meter]</span></div>
+        <div class="pdf-equip-item"><b>Stepwedge:</b> <span id="pdfStepwedge">[Stepwedge]</span></div>
+        <div class="pdf-equip-item"><b>Probe frequency:</b> <span id="pdfProbeFreq">[Probe frequency]</span></div>
+        <div class="pdf-equip-item"><b>Inspection mirror:</b> <span id="pdfInspectionMirror">[Inspection mirror]</span></div>
+      </div>
+    </div>
+    <div class="pdf-text-line" id="pdfVisualLine">Visual inspection was carried out on the above mentioned component with the following results:</div>
+    <div class="pdf-section">
+      <div class="pdf-section-title">Results</div>
+      <div class="pdf-results" id="pdfResults"></div>
+    </div>
+    <div class="pdf-text-line"><b>Limitation of inspection:</b> <span id="pdfLimitation">[Limitation of inspection]</span></div>
+    <div class="pdf-text-line"><b>Risk:</b> <span id="pdfRisk">[Risk]</span></div>
+    <div class="pdf-text-line"><b>Note:</b> <span id="pdfNote">[Note]</span></div>
+    <div class="pdf-section">
+      <div class="pdf-section-title">Sign-off</div>
+      <table class="pdf-signoff">
+        <tr>
+          <td><b>Inspector</b><br/><span id="pdfInspQual">[Qualification]</span></td>
+          <td><b>Name:</b> <span id="pdfInspName">[Name]</span></td>
+          <td class="sig-line"><b>Signature:</b> <span id="pdfInspSig">____</span></td>
+          <td><b>Date signed:</b> <span id="pdfInspDate">[Date signed]</span></td>
+        </tr>
+        <tr>
+          <td><b>Supervisor</b></td>
+          <td><b>Name:</b> <span id="pdfSupName">[Name]</span></td>
+          <td class="sig-line"><b>Signature:</b> <span id="pdfSupSig">____</span></td>
+          <td>&nbsp;</td>
+        </tr>
+        <tr>
+          <td><b>Client</b></td>
+          <td><b>Name:</b> <span id="pdfClientName">[Name]</span></td>
+          <td class="sig-line"><b>Signature:</b> <span id="pdfClientSig">____</span></td>
+          <td>&nbsp;</td>
+        </tr>
+        <tr>
+          <td><b>AIA</b></td>
+          <td><b>Name:</b> <span id="pdfAiaName">[Name]</span></td>
+          <td class="sig-line"><b>Signature:</b> <span id="pdfAiaSig">____</span></td>
+          <td>&nbsp;</td>
+        </tr>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- Template reference sheet (on-screen sample with placeholders only) -->
+<div id="tplRefSheet" class="sheet" hidden>
+  <div class="panel glass">
+    <div class="ph"><h2>Template reference — Zwane GVI Rev 03</h2><button class="round" data-close="tplRefSheet" aria-label="Close" data-i="x" data-s="18"></button></div>
+    <div class="tpl-ref-sheet" id="tplRefContent"></div>
+    <p class="hint" style="margin-top:10px">Sample form with placeholder values only. No real client data.</p>
+  </div>
+</div>
 
 <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.39.7/dist/umd/supabase.min.js"></script>
