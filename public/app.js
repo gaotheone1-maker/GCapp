@@ -1186,7 +1186,7 @@ const aiFetch = async (prompt, signal, onText) => {
     body: JSON.stringify({
       model: 'hermes',
       messages: [{ role: 'user', content: prompt }],
-      stream: true,
+      stream: false,
       temperature: 0.3
     }),
     signal
@@ -1196,17 +1196,15 @@ const aiFetch = async (prompt, signal, onText) => {
     err.code = 'upstream_error';
     throw err;
   }
-  // Read streaming text
-  const reader = res.body.getReader();
-  const decoder = new TextDecoder();
-  let full = '';
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    full += decoder.decode(value);
-    if (onText) onText({ text: full });
+  const json = await res.json();
+  const text = json.choices?.[0]?.message?.content;
+  if (!text) {
+    const err = new Error('AI server error');
+    err.code = 'upstream_error';
+    throw err;
   }
-  return { text: full, truncated: false };
+  if (onText) onText({ text });
+  return { text, truncated: false };
 };
 
 const setGen = on => {
