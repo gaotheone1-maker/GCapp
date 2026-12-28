@@ -177,12 +177,14 @@ const signOut = async () => {
 
 // listen to auth changes
 if (sb) {
-  sb.auth.onAuthStateChange(async (event, session) => {
+  sb.auth.onAuthStateChange((event, session) => {
     if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED') {
       S.user = session.user;
       S.uid = session.user.id;
       S.accessToken = session.access_token;
-      await loadProfile();
+      if (event === 'SIGNED_IN') {
+        setTimeout(() => { if (!S.me) loadProfile(); }, 0);
+      }
     } else if (event === 'SIGNED_OUT') {
       S.uid = null; S.me = null; S.user = null;
       $('auth').hidden = false;
@@ -191,15 +193,43 @@ if (sb) {
   });
 }
 
+let profilePromise = null;
+
+// Race a promise against a 10-second ceiling; timeouts reject.
+const withTimeout = (ms, p) => {
+  let t;
+  const onTimeout = new Promise((_, reject) => {
+    t = setTimeout(() => reject(new Error('timeout')), ms);
+  });
+  return Promise.race([p, onTimeout]).then(
+    v => { clearTimeout(t); return v; },
+    e => { clearTimeout(t); throw e; }
+  );
+};
+
+// One in-flight profile lookup at a time: boot() and the SIGNED_IN event
+// share the same promise, so the query and enterApp() run only once.
 const loadProfile = async () => {
   if (!S.uid) return;
-  const { data, error } = await sb.from('members').select('*').eq('id', S.uid).single();
-  if (data) {
-    S.me = { uid: S.uid, name: data.name, role: data.role, title: data.title || '' };
-    enterApp(false);
-  } else {
-    showAuth('create');
-  }
+  if (profilePromise) return profilePromise;
+  profilePromise = (async () => {
+    try {
+      const { data, error } = await withTimeout(10000, sb.from('members').select('*').eq('id', S.uid).single());
+      if (data) {
+        S.me = { uid: S.uid, name: data.name, role: data.role, title: data.title || '' };
+        enterApp(false);
+      } else if (error && error.code === 'PGRST116') {
+        showAuth('create');
+      } else {
+        showAuth('signin', 'Couldn\'t sign you in, try again');
+      }
+    } catch (e) {
+      showAuth('signin', 'Couldn\'t sign you in, try again');
+    } finally {
+      profilePromise = null;
+    }
+  })();
+  return profilePromise;
 };
 
 // ---------- auth screens ----------
@@ -278,7 +308,7 @@ const showAuth = (kind, msg) => {
       h('label', { class: 'l', for: 'siPassword', text: 'Password' }),
       pwField('siPassword', 'Your password', 'current-password')
     );
-    const note = h('p', { class: 'status' });
+    const note = h('p', { class: 'status', text: msg || '' });
     const btn = h('button', {
       class: 'btn', type: 'button', style: 'width:100%;margin-top:16px',
       text: 'Sign in',
@@ -1573,13 +1603,17 @@ const boot = async () => {
   fillIcons();
   showAuth('loading');
   if (sb) {
-    const { data: { session } } = await sb.auth.getSession();
-    if (session) {
-      S.user = session.user;
-      S.uid = session.user.id;
-      await loadProfile();
-    } else {
-      showAuth('create');
+    try {
+      const { data: { session } } = await withTimeout(10000, sb.auth.getSession());
+      if (session) {
+        S.user = session.user;
+        S.uid = session.user.id;
+        await loadProfile();
+      } else {
+        showAuth('create');
+      }
+    } catch (e) {
+      showAuth('signin', 'Couldn\'t sign you in, try again');
     }
   } else {
     showAuth('create');
