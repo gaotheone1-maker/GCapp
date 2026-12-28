@@ -1691,15 +1691,15 @@ function agoStr(ts) {
   const s = Math.max(0, (Date.now() - new Date(ts).getTime()) / 1000);
   if (s < 60) return 'just now';
   const m = Math.floor(s / 60);
-  if (m < 60) return m + ' min ago' + (m > 1 ? 's' : '');
+  if (m < 60) return m + ' min' + (m > 1 ? 's' : '') + ' ago';
   const h = Math.floor(s / 3600);
-  if (h < 24) return h + ' h ago' + (h > 1 ? 's' : '');
+  if (h < 24) return h + ' h ago';
   const d = Math.floor(s / 86400);
-  if (d < 14) return d + ' day ago' + (d > 1 ? 's' : '');
+  if (d < 14) return d + ' day' + (d > 1 ? 's' : '') + ' ago';
   const w = Math.floor(d / 7);
-  if (d < 60) return w + ' week ago' + (w > 1 ? 's' : '');
+  if (d < 60) return w + ' week' + (w > 1 ? 's' : '') + ' ago';
   const mo = Math.floor(d / 30);
-  return mo + ' month ago' + (mo > 1 ? 's' : '');
+  return mo + ' month' + (mo > 1 ? 's' : '') + ' ago';
 }
 
 function renderAdminTeam(people) {
