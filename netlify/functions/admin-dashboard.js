@@ -75,6 +75,13 @@ export default async (req, context) => {
     });
   }
 
+  // Allow the client to skip the 30-second cache with { fresh: true }
+  let fresh = false;
+  try {
+    const body = await req.clone().json();
+    fresh = body && body.fresh === true;
+  } catch (e) { /* no body or invalid json */ }
+
   const supabaseUrl = process.env.SUPABASE_URL;
   const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
   const hermesUrl = process.env.HERMES_URL;
@@ -126,9 +133,9 @@ export default async (req, context) => {
     });
   }
 
-  // 30-second in-memory cache
+  // 30-second in-memory cache (skip when client sends { fresh: true })
   const now = Date.now();
-  if (dashboardCache && now - dashboardCacheTs < 30000) {
+  if (!fresh && dashboardCache && now - dashboardCacheTs < 30000) {
     return new Response(JSON.stringify(dashboardCache), {
       status: 200,
       headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' }
@@ -216,9 +223,12 @@ export default async (req, context) => {
   // Match by uid where a uid column exists, otherwise by name
   (allNdt || []).forEach(n => { if (n.uid && scoreById[n.uid]) scoreById[n.uid].ndt++; });
   (allMsgs || []).forEach(m => { if (m.media_id && m.uid && scoreById[m.uid]) scoreById[m.uid].photos++; });
+  function normName(n) { return String(n || '').replace(/\s*\([^)]*\)\s*$/, '').trim().toLowerCase(); }
+  const scoreByNormName = {};
+  (members || []).forEach(m => { scoreByNormName[normName(m.name)] = scoreById[m.id]; });
   (allReports || []).forEach(r => {
-    if (r.draft) { const s = scoreByName[r.draft_by]; if (s) s.drafts++; }
-    if (r.status === 'approved') { const s = scoreByName[r.approved_by]; if (s) s.approvals++; }
+    if (r.draft) { const s = scoreByNormName[normName(r.draft_by)]; if (s) s.drafts++; }
+    if (r.status === 'approved') { const s = scoreByNormName[normName(r.approved_by)]; if (s) s.approvals++; }
   });
 
   const peopleScores = Object.values(scoreById).map(s => {

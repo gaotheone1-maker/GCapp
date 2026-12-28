@@ -1625,14 +1625,15 @@ function showAdminNav() {
   }
 }
 
-async function fetchAdminDashboard() {
+async function fetchAdminDashboard(fresh) {
   $('adminConnError').textContent = '';
   $('adminTeamError').textContent = '';
   $('adminJobsError').textContent = '';
   try {
     const res = await fetch('/api/admin-dashboard', {
       method: 'POST',
-      headers: await authHeaders()
+      headers: await authHeaders(),
+      body: fresh ? JSON.stringify({ fresh: true }) : undefined
     });
     if (res.status === 401 || res.status === 403) {
       $('adminConnError').textContent = 'Not authorized. Sign out and sign in again.';
@@ -1689,10 +1690,16 @@ function agoStr(ts) {
   if (!ts) return 'Never';
   const s = Math.max(0, (Date.now() - new Date(ts).getTime()) / 1000);
   if (s < 60) return 'just now';
-  if (s < 3600) return Math.floor(s / 60) + ' min ago';
-  if (s < 86400) return Math.floor(s / 3600) + ' h ago';
+  const m = Math.floor(s / 60);
+  if (m < 60) return m + ' min ago' + (m > 1 ? 's' : '');
+  const h = Math.floor(s / 3600);
+  if (h < 24) return h + ' h ago' + (h > 1 ? 's' : '');
   const d = Math.floor(s / 86400);
-  return d + ' day ago' + (d > 1 ? 's' : '');
+  if (d < 14) return d + ' day ago' + (d > 1 ? 's' : '');
+  const w = Math.floor(d / 7);
+  if (d < 60) return w + ' week ago' + (w > 1 ? 's' : '');
+  const mo = Math.floor(d / 30);
+  return mo + ' month ago' + (mo > 1 ? 's' : '');
 }
 
 function renderAdminTeam(people) {
@@ -1703,25 +1710,31 @@ function renderAdminTeam(people) {
     return;
   }
   people.forEach(p => {
-    const row = h('div', { class: 'row', style: 'gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)' });
-    const info = h('div', { class: 'tx', style: 'flex:1;min-width:0' });
-    info.append(h('b', { text: p.name || 'Unnamed' }));
-    if (p.username) info.append(h('small', { text: '@' + p.username }));
-    row.append(info);
-    row.append(h('span', { class: 'chip r-' + (ROLES[p.role] ? p.role : 'Inspector'), text: p.role || 'Team' }));
-    if (p.title) row.append(h('small', { text: p.title }));
-    row.append(h('small', { text: 'Joined ' + agoStr(p.created_at), style: 'margin-left:auto' }));
-    row.append(h('small', { text: 'Last: ' + agoStr(p.last_sign_in_at) }));
+    const card = h('div', { class: 'admin-person' });
+    const nameLine = h('div', { class: 'name-line' });
+    nameLine.append(h('b', { class: 'name', text: p.name || 'Unnamed' }));
+    nameLine.append(h('span', { class: 'chip r-' + (ROLES[p.role] ? p.role : 'Inspector'), text: p.role || 'Team' }));
+    card.append(nameLine);
+    const meta = h('div', { class: 'meta' });
+    if (p.username) meta.append(h('small', { text: '@' + p.username }));
+    if (p.title) meta.append(h('small', { text: p.title }));
+    if (p.created_at || p.last_sign_in_at) {
+      meta.append(h('small', { text: 'Joined ' + agoStr(p.created_at) }));
+      meta.append(h('small', { text: 'Last signed in ' + agoStr(p.last_sign_in_at) }));
+    }
+    card.append(meta);
+    const actions = h('div', { class: 'actions' });
     const editBtn = h('button', { class: 'btn ghost sm', type: 'button', text: 'Edit' });
     editBtn.onclick = () => adminEditPerson(p);
-    row.append(editBtn);
+    actions.append(editBtn);
     const rpBtn = h('button', { class: 'btn ghost sm', type: 'button', text: 'Reset password' });
     rpBtn.onclick = () => adminResetPassword(p);
-    row.append(rpBtn);
+    actions.append(rpBtn);
     const rmBtn = h('button', { class: 'btn ghost sm', type: 'button', text: 'Remove' });
     twoTap(rmBtn, 'Remove?', () => adminRemovePerson(p));
-    row.append(rmBtn);
-    list.append(row);
+    actions.append(rmBtn);
+    card.append(actions);
+    list.append(card);
   });
 }
 
@@ -1864,7 +1877,7 @@ async function adminEditPerson(p) {
       }
     }
     toast('Profile updated.');
-    fetchAdminDashboard();
+    fetchAdminDashboard(true);
   } catch (e) {
     toast('Update failed: ' + e.message);
   }
@@ -1886,6 +1899,7 @@ async function adminResetPassword(p) {
       return;
     }
     toast('Password reset. Tell the member the new password.');
+    fetchAdminDashboard(true);
   } catch (e) {
     toast('Reset failed: ' + e.message);
   }
@@ -1904,11 +1918,13 @@ async function adminRemovePerson(p) {
       return;
     }
     toast('Person removed.');
-    fetchAdminDashboard();
+    fetchAdminDashboard(true);
   } catch (e) {
     toast('Remove failed: ' + e.message);
   }
 }
+
+$('adminConnRefresh').addEventListener('click', () => fetchAdminDashboard(true));
 
 // ---------- boot ----------
 const boot = async () => {
