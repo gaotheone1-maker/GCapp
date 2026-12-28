@@ -1315,7 +1315,7 @@ const buildPrompt = () => {
     '8. Write N/A only if the notes explicitly say N/A. For anything missing, write NOT PROVIDED.',
     '9. Never invent measurements, serial numbers, report numbers or names.',
     '10. Leave all signature and approval lines blank: write Signature: ____.'
-  ].join('\\n') : '';
+  ].join('\n') : '';
   return [
     'You are drafting a plant inspection report for an inspection team working on boilers and pressure equipment in South Africa. A qualified inspector will review everything you write.',
     '',
